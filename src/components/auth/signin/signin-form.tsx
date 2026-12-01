@@ -128,7 +128,7 @@ function SingInForm() {
                 disabled={loading}
                 className="w-full rounded-xl py-3 text-sm font-semibold text-white transition-colors bg-indigo-600 hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-indigo-400"
             >
-                {loading ? 'Signing in...' : 'Log in'}
+                {loading ? 'Signing in...' : 'Sign in'}
             </button>
             <p className="mt-6 text-center text-sm text-neutral-500 dark:text-neutral-400">
                 Don&apos;t have an account?{" "}
