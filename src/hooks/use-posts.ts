@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getPopularPosts, getPostsPage } from "@/libs/api";
 import { Post } from "@/libs/types";
-import { filtersToQuery, PostFilters } from "@/components/main/posts/filter";
+import { FEED_PAGE_SIZE, filtersToQuery, type PostFilters } from "@/libs/post-filters";
+import { useQuery } from "@/hooks/use-query";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = FEED_PAGE_SIZE;
 const LOAD_ERROR = "Couldn't load posts. Check your connection and try again.";
 
 /** Offset pagination can shift while the user scrolls, so drop repeats. */
@@ -17,14 +18,24 @@ function mergeUnique(prev: Post[], next: Post[]) {
  * `filters` must be referentially stable (usePostFilters memoizes it);
  * when it changes, the list resets and page 1 is fetched again.
  */
-export function usePosts(filters: PostFilters, pageSize = PAGE_SIZE) {
-    const [posts, setPosts] = useState<Post[]>([]);
-    const [loading, setLoading] = useState(true); // first page / filter change
+export interface InitialPosts {
+    posts: Post[];
+    hasMore: boolean;
+}
+
+export function usePosts(filters: PostFilters, pageSize = PAGE_SIZE, initial?: InitialPosts) {
+    const [posts, setPosts] = useState<Post[]>(initial?.posts ?? []);
+    const [loading, setLoading] = useState(!initial); // first page / filter change
     const [loadingMore, setLoadingMore] = useState(false); // later pages
     const [error, setError] = useState<string | null>(null);
-    const [hasMore, setHasMore] = useState(true);
+    const [hasMore, setHasMore] = useState(initial?.hasMore ?? true);
 
-    const nextPage = useRef(1);
+    // Page 1 can arrive already rendered from the server. It is only valid for the
+    // filters it was fetched with, so remember them and skip the first client fetch.
+    const filtersKey = JSON.stringify(filters);
+    const initialKey = useRef<string | null>(initial ? filtersKey : null);
+
+    const nextPage = useRef(initial ? 2 : 1);
     const inFlight = useRef(false);
     const controllerRef = useRef<AbortController | null>(null);
 
@@ -66,12 +77,13 @@ export function usePosts(filters: PostFilters, pageSize = PAGE_SIZE) {
 
     // (Re)start from page 1 whenever the filters change.
     useEffect(() => {
+        if (initialKey.current === filtersKey) return; // server-rendered page 1 still matches
+        initialKey.current = null;
         nextPage.current = 1;
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setHasMore(true);
         void fetchPage(true);
         return () => controllerRef.current?.abort();
-    }, [fetchPage]);
+    }, [fetchPage, filtersKey]);
 
     const loadMore = useCallback(() => {
         if (inFlight.current || !hasMore) return;
@@ -87,29 +99,6 @@ export function usePosts(filters: PostFilters, pageSize = PAGE_SIZE) {
 }
 
 export function usePopularPosts() {
-    const [posts, setPosts] = useState<Post[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-        const controller = new AbortController();
-        // eslint-disable-next-line react-hooks/set-state-in-effect
-        setLoading(true);
-        setError(null);
-
-        getPopularPosts(controller.signal)
-            .then((data) => {
-                if (!controller.signal.aborted) setPosts(data.results);
-            })
-            .catch(() => {
-                if (!controller.signal.aborted) setError(LOAD_ERROR);
-            })
-            .finally(() => {
-                if (!controller.signal.aborted) setLoading(false);
-            });
-
-        return () => controller.abort();
-    }, []);
-
-    return { posts, loading, error };
+    const { data, loading, error } = useQuery("posts:popular", () => getPopularPosts().then((d) => d.results));
+    return { posts: data ?? [], loading, error };
 }
