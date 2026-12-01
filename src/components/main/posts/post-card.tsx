@@ -1,16 +1,18 @@
 "use client"
-import React, { useState } from 'react';
+import React, { memo, useState } from 'react';
 import Image from "next/image";
 import { Post } from '@/libs/types';
 import { ArrowBigDown, ArrowBigUp, Bookmark, MessageSquare, Share2 } from 'lucide-react';
 import { getTimeSince } from '@/libs/format';
-import { downvotePostForCurrentUser, upvotePostForCurrentUser } from '@/app/actions/post-votes';
 import { PostActionsMenu } from '../post-actions';
 import Link from 'next/link';
 import { CommentThread } from '../comment/comment-thread';
 import { Avatar, PollBlock } from '@/components/shared/ui';
-import { saveUnsave } from '@/libs/api';
-import ImageLightbox from '../posts/image-light-box';
+import { downvotePost, saveUnsave, upvotePost } from '@/libs/api';
+import dynamic from 'next/dynamic';
+
+// Only downloaded the first time someone opens an image, not with every feed page.
+const ImageLightbox = dynamic(() => import('../posts/image-light-box'));
 
 
 function QuestionCard({ post }: { post: Post }) {
@@ -32,21 +34,17 @@ function QuestionCard({ post }: { post: Post }) {
   }
 
   const handleSave = () => {
-    if (saved){
-      saveUnsave(saved, post.id).then(()=>setSaved(!saved)).catch(error=>console.log(error))
-    }else{
-      saveUnsave(saved, post.id).then(()=>setSaved(!saved)).catch(error=>console.log(error))
-    }
+    saveUnsave(saved, post.id).then(() => setSaved(!saved)).catch(console.error)
   }
 
   const upVote = async () => {
-    const res = await upvotePostForCurrentUser(post.id);
+    const res = await upvotePost(post.id);
     setVotes(res.score);
     setCurrentPost(res);
   }
 
   const downVote = async () => {
-    const res = await downvotePostForCurrentUser(post.id);
+    const res = await downvotePost(post.id);
     setVotes(res.score);
     setCurrentPost(res);
   }
@@ -108,7 +106,6 @@ function QuestionCard({ post }: { post: Post }) {
               alt={currentPost.title}
               width={800}
               height={600}
-              unoptimized
               className="h-auto max-h-[32rem] w-auto max-w-full object-contain"
             />
             <span className="pointer-events-none absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
@@ -135,7 +132,6 @@ function QuestionCard({ post }: { post: Post }) {
                     src={src}
                     alt=""
                     fill
-                    unoptimized
                     sizes="(max-width: 768px) 50vw, 400px"
                     className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                   />
@@ -259,4 +255,4 @@ function QuestionCard({ post }: { post: Post }) {
   );
 }
 
-export default QuestionCard
+export default memo(QuestionCard)

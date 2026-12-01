@@ -1,35 +1,11 @@
-"use client"
+"use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useState } from "react";
 import { CommentNode } from "./comment-node";
-import { Comment, NewComment, Post } from "@/libs/types";
+import { Post } from "@/libs/types";
 import { Composer } from "./comment-composer";
 import { ChevronDown } from "lucide-react";
-import { getComments, postComment } from "@/libs/api";
-import { getAccessToken } from "@/app/actions/post-votes";
-
-
-
-type SortId = "best" | "newest" | "oldest";
-
-const SORT_OPTIONS: { id: SortId; label: string }[] = [
-  { id: "best", label: "Best" },
-  { id: "newest", label: "Newest" },
-  { id: "oldest", label: "Oldest" },
-];
-
-
-export function addReply(
-  comments: Comment[],
-  parentId: number,
-  reply: Comment
-): Comment[] {
-  return comments.map((c) =>
-    c.id === parentId
-      ? { ...c, replies: [reply, ...c.replies] }
-      : { ...c, replies: addReply(c.replies, parentId, reply) }
-  );
-}
+import { COMMENT_SORT_OPTIONS as SORT_OPTIONS, useComments } from "@/hooks/use-comments";
 
 export function CommentThread({
   post,
@@ -40,63 +16,8 @@ export function CommentThread({
   total: number;
   enabled: boolean;
 }) {
-  const [sort, setSort] = useState<SortId>("best");
   const [sortOpen, setSortOpen] = useState(false);
-  const [comments, setComments] = useState<Comment[]>([]);
-  const requestedSlug = useRef<number | null>(null);
-  const commentsVersion = useRef(0);
-
-  useEffect(() => {
-    if (!enabled) return;
-    if (requestedSlug.current === post.id) return;
-    requestedSlug.current = post.id;
-    const requestVersion = commentsVersion.current;
-    getComments(post.id)
-      .then((res) => {
-        if (
-          requestedSlug.current === post.id &&
-          commentsVersion.current === requestVersion
-        ) {
-          setComments(res.sort((a, b) => a.score - b.score));
-        }
-      })
-      .catch((error) => {
-        if (requestedSlug.current === post.id) {
-          requestedSlug.current = null;
-          console.error(error);
-        }
-  });
-}, [enabled, post.id]);
-
-
-  const newComment = async (text: string, parent?: number): Promise<Comment> => {
-    const newComment: NewComment = {
-      post: post.id,
-      content: text,
-    }
-    const access = await getAccessToken()
-    const res = await postComment(parent ? { ...newComment, parent: parent } : { ...newComment }, access)
-    return res
-  };
-
-  const handleAdd = async (text: string) => {
-    const comment = await newComment(text)
-    commentsVersion.current += 1;
-    setComments((prev) => [comment, ...prev]);
-  }
-  const handleReply = async (parentId: number, text: string) => {
-    const comment = await newComment(text, parentId)
-    commentsVersion.current += 1;
-    setComments((prev) => addReply(prev, parentId, comment));
-  }
-
-  const sorted = useMemo(() => {
-    const copy = [...comments];
-    if (sort === "best") copy.sort((a, b) => b.score - a.score);
-    if (sort === "newest") copy.sort((a, b) => new Date(a.created_at).getMinutes() - new Date(b.created_at).getMinutes());
-    if (sort === "oldest") copy.sort((a, b) => new Date(b.created_at).getMinutes() - new Date(a.created_at).getMinutes());
-    return copy;
-  }, [comments, sort]);
+  const { sorted, sort, setSort, add: handleAdd, reply: handleReply, error } = useComments(post.id, enabled);
 
   return (
     <div className="p-0 mt-5 dark:bg-neutral-900">
@@ -142,7 +63,9 @@ export function CommentThread({
       </div>
 
       <div className="mt-5">
-        {sorted.length === 0 ? (
+        {error ? (
+          <p role="alert" className="py-6 text-center text-sm text-red-600 dark:text-red-400">{error}</p>
+        ) : sorted.length === 0 ? (
           <p className="py-6 text-center text-sm text-neutral-400 dark:text-neutral-900">
             No answers yet. Be the first to help.
           </p>

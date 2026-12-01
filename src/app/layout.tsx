@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/context/theme-context";
@@ -18,12 +19,23 @@ export const metadata: Metadata = {
   description: "your campus your community",
 };
 
-export default function RootLayout({ children }: {children: React.ReactNode}) {
+export default async function RootLayout({ children }: {children: React.ReactNode}) {
+  // Set by proxy.ts; lets this one inline script run under the strict CSP.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
   return (
     <html
+      suppressHydrationWarning
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{
+            __html: `try{if(localStorage.getItem('theme')==='dark')document.documentElement.classList.add('dark')}catch(e){}`,
+          }}
+        />
+      </head>
       <body className="min-h-full flex flex-col dark:bg-neutral-800">
         <ThemeProvider >
           {children}

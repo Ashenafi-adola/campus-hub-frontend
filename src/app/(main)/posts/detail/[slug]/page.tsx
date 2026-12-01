@@ -1,21 +1,19 @@
 "use client";
 
-import { downvotePostForCurrentUser, getAccessToken, upvotePostForCurrentUser } from "@/app/actions/post-votes";
 import { SideCard } from "@/components/shared/side-card";
 import { Avatar, PollBlock } from "@/components/shared/ui";
-import { AuthContext } from "@/context/auth-context";
-import { getComments, getPost, joinLeaveCommunity, postComment, saveUnsave } from "@/libs/api";
-import { plural } from "@/libs/format";
-import { Community, NewComment, Post } from "@/libs/types";
-import { ArrowBigDown, ArrowBigUp, ArrowLeft, Bookmark, Check, CheckCircle2, ChevronDown, Eye, MessageSquare, MoreHorizontal, Share2 } from "lucide-react";
+import { useAuth } from "@/context/auth-context";
+import { downvotePost, getPost, joinLeaveCommunity, saveUnsave, upvotePost } from "@/libs/api";
+import { getTimeSince, plural } from "@/libs/format";
+import { Comment, Community, Post } from "@/libs/types";
+import { ArrowBigDown, ArrowBigUp, ArrowLeft, Bookmark, Check, CheckCircle2, ChevronDown, MessageSquare, MoreHorizontal, Share2 } from "lucide-react";
 import Link from "next/link";
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
-import { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Comment } from "@/libs/types";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CommentNode } from "@/components/main/comment/comment-node";
 import { Composer } from "@/components/main/comment/comment-composer";
-import { addReply } from "@/components/main/comment/comment-thread";
+import { COMMENT_SORT_OPTIONS as SORT_OPTIONS, useComments } from "@/hooks/use-comments";
 import ImageLightbox from "@/components/main/posts/image-light-box";
 
 
@@ -25,17 +23,11 @@ const RELATED = [
     { id: "r3", title: "How do I set the recursion limit in Python safely?", answers: 5 },
 ];
 
-const SORT_OPTIONS: { id: SortId; label: string }[] = [
-    { id: "best", label: "Best" },
-    { id: "newest", label: "Newest" },
-    { id: "oldest", label: "Oldest" },
-];
-
 function CommunityInfoCard({ post }: { post: Post | null }) {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const [community, setCommunity] = useState<Community | undefined>(post?.community)
     const [joined, setJoined] = useState(Boolean(community?.is_member));
-    const { user } = useContext(AuthContext);
+    const { user } = useAuth();
     
     if (!community) return;
     
@@ -86,7 +78,10 @@ function CommunityInfoCard({ post }: { post: Post | null }) {
     );
 }
 
-type SortId = "best" | "newest" | "oldest";
+/** Total number of nested replies under a list of comments. */
+function countReplies(comments: Comment[]): number {
+    return comments.reduce((sum, c) => sum + c.replies.length + countReplies(c.replies), 0);
+}
 
 export default function PostDetailPage() {
     const router = useRouter();
@@ -96,10 +91,9 @@ export default function PostDetailPage() {
     
     const [post, setPost] = useState<Post | null>(null);
     const [failed, setFailed] = useState(false);
-    const [comments, setComments] = useState<Comment[]>([]);
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const [acceptedId, setAcceptedId] = useState<number | null>(1);
-    const [sort, setSort] = useState<SortId>("best");
+    // Comment loading, sorting and posting live in a hook shared with the feed cards.
+    const { comments, sorted, acceptedId, sort, setSort, add: handleAdd, reply: handleReply } =
+        useComments(postId, !isInvalidId);
     const [sortOpen, setSortOpen] = useState(false);
 
     const [saved, setSaved] = useState(false);
@@ -114,10 +108,11 @@ export default function PostDetailPage() {
 
         (async () => {
             try {
-                const data = await getPost(postId, await getAccessToken());
+                const data = await getPost(postId);
 
-                if (!cancelled) setPost(data);
-                setSaved(data.is_saved)
+                if (cancelled) return;
+                setPost(data);
+                setSaved(data.is_saved);
             } catch (error) {
                 console.error(error);
                 if (!cancelled) setFailed(true);
@@ -129,35 +124,9 @@ export default function PostDetailPage() {
         };
     }, [postId, isInvalidId]);
 
-    useEffect(() => {
-        getComments(Number(slug))
-            .then((res) => {
-
-                setComments(res.sort((a, b) => a.score - b.score));
-            })
-            .catch((error) => {
-                console.error(error);
-            });
-    }, [slug]);
-
     const answersRef = useRef<HTMLDivElement>(null);
-    const commentsVersion = useRef(0);
     const answerCount = comments.length;
-    const replyCount = useMemo(
-        () => comments.length,
-        [comments]
-    );
-
-    const sorted = useMemo(() => {
-        const copy = [...comments];
-        if (sort === "best") copy.sort((a, b) => b.score - a.score);
-        if (sort === "newest") copy.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-        if (sort === "oldest") copy.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-        // the accepted answer is always pinned to the top
-        const idx = copy.findIndex((c) => c.id === acceptedId);
-        if (idx > 0) copy.unshift(copy.splice(idx, 1)[0]);
-        return copy;
-    }, [comments, sort, acceptedId]);
+    const replyCount = useMemo(() => countReplies(comments), [comments]);
 
     useEffect(() => {
         if (!toast) return;
@@ -190,43 +159,28 @@ export default function PostDetailPage() {
 
     const upVote = async () => {
         if (!post) return;
-        const res = await upvotePostForCurrentUser(post.id);
+        const res = await upvotePost(post.id);
         setPost(res);
     }
 
     const downVote = async () => {
         if (!post) return;
-        const res = await downvotePostForCurrentUser(post.id);
+        const res = await downvotePost(post.id);
         setPost(res);
     }
-      const newComment = async (text: string, parent?: number): Promise<Comment> => {
-        const newComment: NewComment = {
-          post: Number(slug),
-          content: text,
+    const handleSave = async () => {
+        const wasSaved = saved;
+        setSaved(!wasSaved);
+        setToast(wasSaved ? "Removed from saved" : "Post saved");
+        try {
+            await saveUnsave(wasSaved, postId);
+        } catch (error) {
+            console.error(error);
+            setSaved(wasSaved);
+            setToast("Couldn't update saved posts");
         }
-        const access = await getAccessToken()
-        const res = await postComment(parent ? { ...newComment, parent: parent } : { ...newComment }, access)
-        return res
-      };
-    
-      const handleAdd = async (text: string) => {
-        const comment = await newComment(text)
-        commentsVersion.current += 1;
-        setComments((prev) => [comment, ...prev]);
-      }
-  const handleReply = async (parentId: number, text: string) => {
-    const comment = await newComment(text, parentId)
-    commentsVersion.current += 1;
-    setComments((prev) => addReply(prev, parentId, comment));
-  }
+    };
 
-  const handleSave = () => {
-    if (saved){
-      saveUnsave(saved, Number(slug)).then(()=>setSaved(!saved)).catch(error=>console.log(error))
-    }else{
-      saveUnsave(saved, Number(slug)).then(()=>setSaved(!saved)).catch(error=>console.log(error))
-    }
-  }
     return (
         <div className="min-h-screen w-full bg-[#f4f6f9] dark:bg-neutral-950 pb-6">
             <div className="flex max-w-full gap-2 px-0 py-6">
@@ -271,19 +225,19 @@ export default function PostDetailPage() {
                                         </span>
                                         <span className="text-neutral-400 dark:text-neutral-500"> · {post?.community.name}</span>
                                         <div className="text-xs text-neutral-400 dark:text-neutral-500">
-                                            Asked {post?.created_at}
+                                            Asked {getTimeSince(post.created_at)}
                                         </div>
                                     </div>
                                 </div>
                                 <div className="flex shrink-0 items-center gap-2">
-                                    <span
-                                        className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold `}
-                                    >
-                                        {acceptedId !== null && <CheckCircle2 className="h-3.5 w-3.5" />}
-                                        {"Accepted"}
-                                    </span>
-                                    <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
-                                        Question
+                                    {acceptedId !== null && (
+                                        <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-600 dark:bg-emerald-500/10 dark:text-emerald-300">
+                                            <CheckCircle2 className="h-3.5 w-3.5" />
+                                            Accepted
+                                        </span>
+                                    )}
+                                    <span className="rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-semibold capitalize text-indigo-600 dark:bg-indigo-500/10 dark:text-indigo-300">
+                                        {post.post_type}
                                     </span>
                                 </div>
                             </div>
@@ -291,13 +245,6 @@ export default function PostDetailPage() {
                             <h1 className="mt-4 text-2xl font-bold leading-snug text-neutral-900 dark:text-neutral-100">
                                 {post?.title}
                             </h1>
-
-                            <div className="mt-1.5 flex items-center gap-3 text-xs text-neutral-400 dark:text-neutral-500">
-                                <span className="flex items-center gap-1">
-                                    <Eye className="h-3.5 w-3.5" />
-                                    Viewed {post?.comment_count} times
-                                </span>
-                            </div>
 
                             <div className="mt-4 space-y-4">
                                 <p className="text-[15px] leading-relaxed text-neutral-700 dark:text-neutral-300">
@@ -318,7 +265,6 @@ export default function PostDetailPage() {
                                           alt={post.title}
                                           width={800}
                                           height={600}
-                                          unoptimized
                                           className="h-auto max-h-[32rem] w-auto max-w-full object-contain"
                                         />
                                         <span className="pointer-events-none absolute inset-0 bg-black/0 transition-colors group-hover:bg-black/10" />
@@ -345,7 +291,6 @@ export default function PostDetailPage() {
                                                 src={src}
                                                 alt=""
                                                 fill
-                                                unoptimized
                                                 sizes="(max-width: 768px) 50vw, 400px"
                                                 className="object-cover transition-transform duration-300 group-hover:scale-[1.03]"
                                               />
@@ -414,8 +359,7 @@ export default function PostDetailPage() {
                                         onClick={() =>
                                             answersRef.current?.scrollIntoView({
                                                 behavior: "smooth",
-                                                block: "start",
-                                            })
+                                                block: "start" })
                                         }
                                         className="flex items-center gap-1.5 rounded-full px-3 py-2 font-medium hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                                     >
@@ -430,11 +374,7 @@ export default function PostDetailPage() {
                                         Share
                                     </button>
                                     <button
-                                        onClick={() => {
-                                            handleSave();
-                                            setSaved((v) => !v);
-                                            setToast(saved ? "Removed from saved" : "Post saved");
-                                        }}
+                                        onClick={handleSave}
                                         className="flex items-center gap-1.5 rounded-full px-3 py-2 font-medium hover:bg-neutral-100 hover:text-neutral-800 dark:hover:bg-neutral-800 dark:hover:text-neutral-100"
                                     >
                                         <Bookmark

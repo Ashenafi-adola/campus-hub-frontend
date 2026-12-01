@@ -9,10 +9,10 @@ import { Hero } from "@/components/popular/hero";
 import { SideCard } from "@/components/shared/side-card";
 import { Chip, EmptyState } from "@/components/shared/ui";
 import { usePosts } from "@/hooks/use-posts";
-import { getCommunities } from "@/libs/api";
+import { useCommunities } from "@/hooks/use-communities";
 import { Community, Post, PostType } from "@/libs/types";
 import { Check, ChevronDown, ChevronUp, Flame } from "lucide-react";
-import { Suspense, useEffect, useMemo, useState } from "react";
+import { Suspense, useMemo, useState } from "react";
 
 const RANGES: { id: PostRange; label: string }[] = [
   { id: "day", label: "Today" },
@@ -50,22 +50,13 @@ function renderPopular(list: Post[]) {
 function PopularContent() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [toast, setToast] = useState<string | null>(null);
-  const [communityOptions, setCommunityOptions] = useState<Community[]>([]);
+  const { communities: communityOptions } = useCommunities();
 
   const { filters, setFilters } = usePostFilters(FILTER_OPTIONS);
   const { posts, loading, loadingMore, error, hasMore, loadMore, retry } = usePosts(filters);
 
-  // Dropdown options come from the API, not from the (filtered) posts,
-  // otherwise picking a community would shrink the list to just that community.
-  useEffect(() => {
-    const controller = new AbortController();
-    getCommunities(controller.signal)
-      .then((data) => {
-        if (!controller.signal.aborted) setCommunityOptions(data);
-      })
-      .catch(() => {});
-    return () => controller.abort();
-  }, []);
+  // Dropdown options come from the shared communities cache, not from the (filtered)
+  // posts, otherwise picking a community would shrink the list to just that community.
 
   const rangeLabel = RANGES.find((r) => r.id === filters.range)?.label.toLowerCase();
   const activeSort = SORTS.find((s) => s.id === filters.sort);

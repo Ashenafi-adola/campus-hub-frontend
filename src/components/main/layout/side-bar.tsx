@@ -1,6 +1,6 @@
 "use client"
 
-import { getCommunities } from '@/libs/api';
+import { useMyCommunities } from '@/hooks/use-communities';
 import { Community } from '@/libs/types';
 import { getInitials } from '@/libs/format';
 import {
@@ -18,9 +18,10 @@ import {
 import Link from 'next/link';
 import Image from 'next/image';
 import { usePathname, useRouter } from 'next/navigation';
-import React, { useCallback, useContext, useEffect, useState } from 'react'
+import React, { useContext, useEffect, useState } from 'react'
 import { MENU_ITEMS } from './profile-dropdown';
-import { AuthContext } from '@/context/auth-context';
+import { useAuth } from '@/context/auth-context';
+import { clearQueryCache } from "@/libs/query-cache";
 import { ThemeContext } from '@/context/theme-context';
 
 interface NavItem {
@@ -86,7 +87,7 @@ function useAvatarUrl(avatar?: string | File | null) {
 }
 
 export function useCurrentUserDisplay() {
-    const { user } = useContext(AuthContext);
+    const { user } = useAuth();
     const first = user?.profile?.first_name;
     const last = user?.profile?.last_name;
     const name = [first, last].filter(Boolean).join(" ") || user?.username || "Your account";
@@ -105,7 +106,6 @@ export function UserAvatar({ size = 40 }: { size?: number }) {
                 alt={name}
                 width={size}
                 height={size}
-                unoptimized
                 style={dim}
                 className="shrink-0 rounded-full object-cover"
             />
@@ -130,24 +130,14 @@ type CommunitiesState =
     | { status: "error" }
     | { status: "ready"; items: Community[] };
 
-function useMyCommunities() {
-    const [state, setState] = useState<CommunitiesState>({ status: "loading" });
-
-    const load = useCallback(() => {
-        let cancelled = false;
-        setState({ status: "loading" });
-        getCommunities(undefined, true)
-            .then((items) => !cancelled && setState({ status: "ready", items }))
-            .catch(() => !cancelled && setState({ status: "error" }));
-        return () => {
-            cancelled = true;
-        };
-    }, []);
-
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    useEffect(() => load(), [load]);
-
-    return { state, retry: load };
+function useMyCommunitiesState() {
+    const { communities, error, refetch } = useMyCommunities();
+    const state: CommunitiesState = communities
+        ? { status: "ready", items: communities }
+        : error
+            ? { status: "error" }
+            : { status: "loading" };
+    return { state, retry: refetch };
 }
 
 function CommunityRow({
@@ -195,7 +185,7 @@ function CommunitiesList({
     limit?: number;
     tall?: boolean;
 }) {
-    const { state, retry } = useMyCommunities();
+    const { state, retry } = useMyCommunitiesState();
     const [showAll, setShowAll] = useState(false);
 
     if (state.status === "loading") {
@@ -350,6 +340,7 @@ function MobileDrawerContent({ onClose }: { onClose?: () => void }) {
 
     const handleLogout = async () => {
         await fetch("/api/auth/logout", { method: "POST" });
+    clearQueryCache();
         onClose?.();
         router.replace("/signin");
         router.refresh();

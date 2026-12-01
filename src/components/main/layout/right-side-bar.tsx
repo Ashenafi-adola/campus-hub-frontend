@@ -1,14 +1,13 @@
 "use client";
 
-import React, { useContext, useMemo, useState } from "react";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { joinLeaveCommunity } from "@/libs/api";
 import { Community, Post } from "@/libs/types";
 import {
   PopularPostsSkeleton,
-  TrendingCommunitiesSkeleton,
-} from "../laoding-skeletons";
-import { AuthContext } from "@/context/auth-context";
+  TrendingCommunitiesSkeleton } from "../laoding-skeletons";
+import { useAuth } from "@/context/auth-context";
 
 type Props = {
   posts: Post[];
@@ -26,8 +25,7 @@ type Props = {
 
 const compact = new Intl.NumberFormat("en", {
   notation: "compact",
-  maximumFractionDigits: 1,
-});
+  maximumFractionDigits: 1 });
 
 // Adjust to your real post route
 const postHref = (p: Post) => `/posts/detail/${p.id}`;
@@ -54,8 +52,7 @@ function timeAgo(iso: string) {
 
 export function SidebarCard({
   title,
-  children,
-}: {
+  children }: {
   title: string;
   children: React.ReactNode;
 }) {
@@ -78,8 +75,7 @@ export function EmptyNote({ children }: { children: React.ReactNode }) {
 function QuestionItem({
   href,
   title,
-  meta,
-}: {
+  meta }: {
   href: string;
   title: string;
   meta: string;
@@ -107,7 +103,7 @@ export function TrendingItem({ community }: { community: Community }) {
   const [joined, setJoined] = useState(Boolean(community.is_member));
   const [members, setMembers] = useState(Number(community.member_count) || 0);
   const [pending, setPending] = useState(false);
-  const { user } = useContext(AuthContext)
+  const { user } = useAuth()
   const toggle = async () => {
     if (pending) return;
     const wasJoined = joined;

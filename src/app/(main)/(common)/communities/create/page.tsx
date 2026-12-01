@@ -11,8 +11,8 @@ import {
     Check,
     ChevronDown,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { createCommunity, getCategories } from "@/libs/api";
-import { getAccessToken } from "@/app/actions/post-votes";
 import { Category } from "@/libs/types";
 
 const isPrivate_OPTIONS: {
@@ -149,6 +149,7 @@ function CategorySelector({
 }
 
 export default function CreateCommunityPage() {
+    const router = useRouter();
     const [name, setName] = useState("");
     const [description, setDescription] = useState("");
     const [selected, setSelected] = useState<Category | null>(null);
@@ -179,7 +180,6 @@ export default function CreateCommunityPage() {
 
     const submit = async () => {
         if (selected){
-            const token = await getAccessToken();
             createCommunity({
                 name: name,
                 category_id: selected.id,
@@ -188,9 +188,9 @@ export default function CreateCommunityPage() {
                 banner: banner,
                 icon: icon,
                 rules: rules,
-            }, token)
-            .then(res=>console.log(res))
-            .catch(error=>console.log(error));
+            })
+            .then(() => router.push("/communities"))
+            .catch(console.error);
         }
     }
 

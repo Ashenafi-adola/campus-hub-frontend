@@ -155,7 +155,6 @@ export function Avatar({
         alt={profile?.first_name ?? ""}
         width={40}
         height={40}
-        unoptimized
         className={`${size} rounded-full object-cover`}
       /> :
         <span className="font-semibold text-white">

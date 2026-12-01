@@ -4,9 +4,9 @@ import { CategoryId, Community } from '@/libs/types';
 import { ArrowUpRight, Check, Users } from 'lucide-react';
 import Link from 'next/link';
 import Image from "next/image";
-import React, { useContext, useState } from 'react'
+import React, { useState } from 'react'
 import { joinLeaveCommunity } from '@/libs/api';
-import { AuthContext } from '@/context/auth-context';
+import { useAuth } from '@/context/auth-context';
 
 const CATEGORY_META: Record<
   CategoryId,
@@ -23,22 +23,19 @@ const CATEGORY_META: Record<
     badge: "bg-white/90 text-indigo-600",
     banner: "from-indigo-500 to-indigo-700",
     iconBg: "bg-indigo-50 dark:bg-indigo-950",
-    iconColor: "text-indigo-600",
-  },
+    iconColor: "text-indigo-600" },
   "campus-life": {
     label: "Campus Life",
     badge: "bg-white/90 text-amber-600",
     banner: "from-amber-400 to-orange-600",
     iconBg: "bg-amber-50 dark:bg-amber-950",
-    iconColor: "text-amber-600",
-  },
+    iconColor: "text-amber-600" },
   career: {
     label: "Career",
     badge: "bg-white/90 text-emerald-600",
     banner: "from-emerald-400 to-emerald-700",
     iconBg: "bg-emerald-50 dark:bg-emerald-950",
-    iconColor: "text-emerald-600",
-  },
+    iconColor: "text-emerald-600" },
   all: {
     label: "",
     badge: "",
@@ -53,7 +50,7 @@ const cats: CategoryId[] = ["all", "academic", "campus-life", "career"]
 
 function CommunityCard({ community }: { community: Community }) {
   const [joined, setJoined] = useState<boolean>(Boolean(community.is_member));
-  const { user } = useContext(AuthContext)
+  const { user } = useAuth()
   const meta = CATEGORY_META[cats[2]];
 
   return (
@@ -65,7 +62,6 @@ function CommunityCard({ community }: { community: Community }) {
             fill
             src={typeof (community.banner) === "object" ? community.banner.name : community.banner}
             alt={community.name}
-            unoptimized
             className="object-cover"
           />
         </div>
@@ -93,7 +89,6 @@ function CommunityCard({ community }: { community: Community }) {
             height={32}
             src={typeof (community.icon) === "object" ? community.icon.name : community.icon}
             alt={community.name}
-            unoptimized
             className="h-10 w-10 shrink-0 rounded-full object-cover"
           /> : <span className='text-2xl font-bold text-black' style={{ color: community.color==="#000000"?"#ffffff":"#000000"}}>{community.name.slice(0, 2).toUpperCase()}</span>}
         </div>

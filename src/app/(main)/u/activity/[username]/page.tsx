@@ -1,10 +1,8 @@
 "use client";
 
 import {
-  useContext,
   useEffect,
   useState,
-  type ContextType,
 } from "react";
 import Link from "next/link";
 import {
@@ -13,19 +11,19 @@ import {
   Clock,
   File as FileIcon,
   ShieldCheck,
-  Zap,
-} from "lucide-react";
+  Zap } from "lucide-react";
 
 import QuestionCard from "@/components/main/posts/post-card";
 import { Avatar, EmptyState } from "@/components/shared/ui";
 import { SideCard } from "@/components/shared/side-card";
-import { AuthContext } from "@/context/auth-context";
+import { useAuth } from "@/context/auth-context";
+import type { AuthUser } from "@/libs/auth/types";
 // NOTE: `getUserProfile` and `getUserPosts` are assumed — see the notes in the reply.
 import { getPosts, getSavedPosts, getUserPosts, getUserProfile } from "@/libs/api";
 import type { Post, SavedPost } from "@/libs/types";
 import { useParams } from "next/navigation";
 
-type Profile = NonNullable<ContextType<typeof AuthContext>["user"]["profile"]>;
+type Profile = NonNullable<AuthUser["profile"]>;
 type TabId = "questions" | "answers" | "saved" | "activity";
 
 /* ----------------------------------------------------------------- */
@@ -50,24 +48,21 @@ const BADGES = [
     description: "Helped a peer for the first time",
     icon: Award,
     bg: "bg-indigo-50 dark:bg-indigo-950",
-    color: "text-indigo-600",
-  },
+    color: "text-indigo-600" },
   {
     id: "hero",
     title: "Helpful Hero",
     description: "40+ verified helpful answers",
     icon: ShieldCheck,
     bg: "bg-emerald-50 dark:bg-emerald-950",
-    color: "text-emerald-600",
-  },
+    color: "text-emerald-600" },
   {
     id: "upvotes",
     title: "100 Upvotes",
     description: "Earned 100+ likes on a single post",
     icon: Zap,
     bg: "bg-orange-50 dark:bg-orange-950",
-    color: "text-orange-500",
-  },
+    color: "text-orange-500" },
 ];
 
 /** `ownerOnly` tabs hold private content and are hidden from visitors. */
@@ -85,7 +80,7 @@ const TABS: { id: TabId; label: string; ownerOnly?: boolean }[] = [
 
 
 export default function ProfilePage() {
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const viewerProfile = user.profile;
   const { username } = useParams();
   // Viewing your own profile, either by omitting `userId` or by visiting your own id.
@@ -117,7 +112,7 @@ export default function ProfilePage() {
       try {
         if (targetId === undefined) {
           const [postsRes, savedRes] = await Promise.all([
-            getPosts(undefined, undefined, true),
+            getPosts(undefined, true),
             getSavedPosts(),
           ]);
           if (cancelled) return;

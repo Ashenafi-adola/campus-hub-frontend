@@ -1,16 +1,15 @@
 "use client"
 
-import React, { useContext, useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Check,
-  Plus,
-} from "lucide-react";
+  Plus } from "lucide-react";
 import Image from "next/image"
 import { useParams } from "next/navigation";
 import { Community, CommunityMemeber, Post } from "@/libs/types";
 import { getCommunity, joinLeaveCommunity } from "@/libs/api";
 import { AboutTab, MembersTab, PostsTab } from "@/components/main/community/community-tabs";
-import { AuthContext } from "@/context/auth-context";
+import { useAuth } from "@/context/auth-context";
 import CreatePostModal from "@/components/main/posts/post-modal";
 
 type TabId = "posts" | "questions" | "about" | "members";
@@ -26,8 +25,7 @@ const TABS: { id: TabId; label: string }[] = [
 
 function SideCard({
   title,
-  children,
-}: {
+  children }: {
   title: string;
   children: React.ReactNode;
 }) {
@@ -49,7 +47,7 @@ export default function CommunityDetailPage() {
   const [posts, setPosts] = useState<Post[]>([]);
   const [community, setCommunity] = useState<Community | null>(null);
   const [members, setMembers] = useState<CommunityMemeber[]>([])
-  const { user } = useContext(AuthContext)
+  const { user } = useAuth()
   useEffect(() => {
     const controller = new AbortController();
 
@@ -78,7 +76,6 @@ export default function CommunityDetailPage() {
                   fill
                   src={typeof(community.banner) === "object" ? community.banner.name : community.banner}
                   alt={community.name}
-                  unoptimized
                   className="object-cover"
                 />
               </div>
@@ -88,8 +85,7 @@ export default function CommunityDetailPage() {
                 style={{
                   backgroundImage:
                     "linear-gradient(120deg, rgba(79,70,229,0.5), rgba(236,72,153,0.4)), repeating-linear-gradient(45deg, rgba(255,255,255,0.06) 0 2px, transparent 2px 40px)",
-                  backgroundColor: community.color,
-                  }}
+                  backgroundColor: community.color }}
               />
             )}
 
@@ -106,7 +102,6 @@ export default function CommunityDetailPage() {
                         fill
                         src={typeof(community.icon) === "object" ? community.icon.name :community.icon}
                         alt={community.name}
-                        unoptimized
                         className="object-cover"
                       />
                     ) : (

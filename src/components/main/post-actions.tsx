@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   MoreHorizontal,
   Link2,
@@ -8,10 +8,9 @@ import {
   Pin,
   BellOff,
   EyeOff,
-  Check,
-} from "lucide-react";
+  Check } from "lucide-react";
 import { Post } from "@/libs/types";
-import { AuthContext } from "@/context/auth-context";
+import { useAuth } from "@/context/auth-context";
 import DeletePostModal from "./posts/delete-modal";
 import Link from "next/link";
 
@@ -43,11 +42,11 @@ export function PostActionsMenu({ post }: { post: Post }) {
   const [openModal, setOpenModal] = useState(false)
   const [copied, setCopied] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { user } = useContext(AuthContext)
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [isOwner, setIsOwner] = useState<boolean>(()=>post ? post.author.username === user?.username : false);
+  const { user } = useAuth()
+  const isOwner = post.author.username === user?.username;
 
   useEffect(() => {
+    if (!open) return;
     function handleClickOutside(e: MouseEvent) {
       if (ref.current && !ref.current.contains(e.target as Node)) {
         setOpen(false);
@@ -55,7 +54,7 @@ export function PostActionsMenu({ post }: { post: Post }) {
     }
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  }, [open]);
 
   const handleAction = (id: string) => {
     if (id === "delete") {
@@ -71,7 +70,7 @@ export function PostActionsMenu({ post }: { post: Post }) {
 
   return (
     <div className="relative" ref={ref}>
-      <DeletePostModal open={openModal} post={post} onClose={() => setOpenModal(false)}/>
+      {openModal && <DeletePostModal open={openModal} post={post} onClose={() => setOpenModal(false)}/>}
       <button
         onClick={() => setOpen((v) => !v)}
         className={`rounded-lg p-1.5 transition-colors ${
@@ -122,8 +121,7 @@ export function PostActionsMenu({ post }: { post: Post }) {
 export function ActionRow({
   action,
   onClick,
-  post,
-}: {
+  post }: {
   action: MenuAction;
   onClick: (id: string) => void;
   post?: Post;

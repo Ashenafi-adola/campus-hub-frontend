@@ -1,11 +1,11 @@
 "use client"
 
 import PostForm from "@/components/main/posts/post-form";
-import { AuthContext } from "@/context/auth-context";
+import { useAuth } from "@/context/auth-context";
 import { getPost } from "@/libs/api";
 import { BarChart3, HelpCircle, ImageIcon, Lightbulb, MessageSquare } from "lucide-react";
 import { useParams, useRouter } from "next/navigation";
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 
 
 type PostType = "question" | "discussion" | "image" | "poll";
@@ -23,27 +23,22 @@ const TYPE_META: Record<
     label: "Question",
     description: "Get answers from your peers",
     chip: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300",
-    icon: HelpCircle,
-  },
+    icon: HelpCircle },
   discussion: {
     label: "Discussion",
     description: "Start an open conversation",
     chip: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950 dark:text-emerald-300",
-    icon: MessageSquare,
-  },
+    icon: MessageSquare },
   image: {
     label: "Image",
     description: "Share photos with the community",
     chip: "bg-amber-50 text-amber-600 dark:bg-amber-950 dark:text-amber-300",
-    icon: ImageIcon,
-  },
+    icon: ImageIcon },
   poll: {
     label: "Poll",
     description: "Let the community vote",
     chip: "bg-violet-50 text-violet-600 dark:bg-violet-950 dark:text-violet-300",
-    icon: BarChart3,
-  },
-};
+    icon: BarChart3 } };
 
 
 const TIPS: Record<PostType, string[]> = {
@@ -66,13 +61,12 @@ const TIPS: Record<PostType, string[]> = {
     "Keep options short and distinct",
     "Offer 2 to 6 balanced choices",
     "Pick a duration that fits the topic",
-  ],
-};
+  ] };
 
 export default function CreatePostPage() {
   const [type, setType] = useState<PostType>("question");
   const { action } = useParams()
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const router = useRouter();
   
   useEffect(() => {

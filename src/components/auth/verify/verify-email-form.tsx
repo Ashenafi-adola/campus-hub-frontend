@@ -3,13 +3,14 @@
 import React, { useRef, useState, useEffect } from "react";
 import { Mail, RotateCw } from "lucide-react";
 import { ApiError, verifyEmail } from "@/libs/api";
-import { redirect } from "next/navigation";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 
 const CODE_LENGTH = 6;
 const RESEND_SECONDS = 60;
 
 export default function VerifyEmailForm({email}:{email: string}) {
+  const router = useRouter();
   const [code, setCode] = useState<string[]>(Array(CODE_LENGTH).fill(""));
   const [error, setError] = useState<Record<string, string[]>>({})
   const [cooldown, setCooldown] = useState(RESEND_SECONDS);
@@ -60,7 +61,7 @@ export default function VerifyEmailForm({email}:{email: string}) {
 
   const verify = () => {
     verifyEmail({ email: email, code: code.join(""), action: "verify" })
-    .then(()=>redirect("/signin"))
+    .then(() => router.push("/signin"))
       .catch(error => {
         if (error instanceof ApiError) {
           setError(error.fieldErrors);

@@ -1,6 +1,7 @@
 "use client"
 import { Avatar } from "@/components/shared/ui";
-import { AuthContext } from "@/context/auth-context";
+import { useAuth } from "@/context/auth-context";
+import { clearQueryCache } from "@/libs/query-cache";
 import { ThemeContext } from "@/context/theme-context";
 import { Bookmark, ChevronDown, Clock, HelpCircle, LogOut, Moon, Settings, User } from "lucide-react";
 import Image from "next/image";
@@ -30,7 +31,7 @@ function ProfileDropdown() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   const router = useRouter()
-  const { user } = useContext(AuthContext);
+  const { user } = useAuth();
   const themeContext = useContext(ThemeContext);
   if (!themeContext) throw new Error("ProfileDropdown must be inside ThemeProvider");
   const [isDark, toggleTheme] = themeContext;
@@ -57,6 +58,7 @@ function ProfileDropdown() {
 
   const handleLogout = async () => {
     await fetch("/api/auth/logout", { method: "POST" });
+    clearQueryCache();
     router.replace("/signin");
     router.refresh();
   }
@@ -84,7 +86,6 @@ function ProfileDropdown() {
               height={32}
               src={avatar}
               alt={user.username}
-              unoptimized
               className="h-10 w-10 shrink-0 rounded-full object-cover"
             /> : <div>{user.profile?.first_name ? user.profile?.first_name.slice(0, 1) : "NN"}</div>}
             <div className="min-w-0">

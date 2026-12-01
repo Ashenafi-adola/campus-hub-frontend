@@ -1,16 +1,17 @@
 "use client"
-import React, { useContext, useState } from 'react'
-import { Bell, Plus, Search } from 'lucide-react'
+import React, { useState } from 'react'
+import { Bell, Plus } from 'lucide-react'
 import ProfileDropdown from './profile-dropdown'
+import GlobalSearch from './global-search'
 import Link from 'next/link'
 import SideBar from './side-bar'
 import { Avatar } from '@/components/shared/ui'
-import { AuthContext } from '@/context/auth-context'
+import { useAuth } from '@/context/auth-context'
 
 
 function SiteHeader() {
     const [openSideBar, setOpenSideBar] = useState(false)
-    const { user } = useContext(AuthContext)
+    const { user } = useAuth()
     const closeSideBar = () => setOpenSideBar(false)
 
     return (
@@ -51,14 +52,7 @@ function SiteHeader() {
                 <Link href="/" className="text-lg font-bold text-neutral-900 dark:text-neutral-100">CampusHub</Link>
             </div>
 
-            <div className="relative mx-auto w-full max-w-md">
-                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" />
-                <input
-                    type="text"
-                    placeholder="Search questions, communities, study guides..."
-                    className="w-full rounded-full bg-neutral-100 py-2.5 pl-10 pr-4 text-sm text-neutral-700 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 dark:bg-neutral-800 dark:text-neutral-100 dark:placeholder:text-neutral-500"
-                />
-            </div>
+            <GlobalSearch />
 
             <div className="flex shrink-0 items-center gap-4">
                 <Link href={`/posts/new`} className="md:flex items-center gap-1.5 rounded-full bg-indigo-600 px-4 hidden py-2 text-sm font-semibold text-white hover:bg-indigo-700">

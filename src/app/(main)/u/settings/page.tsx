@@ -1,6 +1,6 @@
 "use client";
 
-import { useContext, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, HelpCircle, Mail } from "lucide-react";
 
 import { AccountTab } from "../../../../components/accounts-settings/AccountTab";
@@ -15,9 +15,8 @@ import {
   type NotifForm,
   type PrivacyForm,
   useDraft,
-  useScrollEdges,
-} from "../../../../components/accounts-settings/settings-shared";
-import { AuthContext } from "@/context/auth-context";
+  useScrollEdges } from "../../../../components/accounts-settings/settings-shared";
+import { useAuth } from "@/context/auth-context";
 import { Profile } from "@/libs/types";
 import { AuthUser } from "@/libs/auth/types";
 
@@ -26,7 +25,7 @@ export default function SettingsPage() {
   const [toast, setToast] = useState<string | null>(null);
   const { ref: navRef, edges } = useScrollEdges();
   
-  const { user } = useContext(AuthContext)
+  const { user } = useAuth()
   const account = useDraft<AuthUser>(user);
   const profile = useDraft<Profile>(user.profile)
 
@@ -38,13 +37,11 @@ export default function SettingsPage() {
       replies: { inApp: true, email: false, push: true },
       upvotes: { inApp: true, email: false, push: false },
       announcements: { inApp: true, email: true, push: false },
-      digest: { inApp: false, email: true, push: false },
-    },
+      digest: { inApp: false, email: true, push: false } },
     digestDay: "Monday",
     quietHours: false,
     quietFrom: "22:00",
-    quietTo: "07:00",
-  });
+    quietTo: "07:00" });
 
   const privacy = useDraft<PrivacyForm>({
     visibility: "public",
@@ -52,16 +49,14 @@ export default function SettingsPage() {
     showActivity: true,
     showOnline: false,
     showReputation: true,
-    messages: "communities",
-  });
+    messages: "communities" });
 
   const appearance = useDraft<AppearanceForm>({
     theme: "light",
     accent: "indigo",
     density: "comfortable",
     textSize: "default",
-    language: "English",
-  });
+    language: "English" });
   
 
   const dirtyByTab: Record<(typeof TABS)[number]["id"], boolean> = {
@@ -69,8 +64,7 @@ export default function SettingsPage() {
     account: account.dirty,
     notifications: notifications.dirty,
     privacy: privacy.dirty,
-    appearance: appearance.dirty,
-  };
+    appearance: appearance.dirty };
 
   useEffect(() => {
     if (!toast) return;
@@ -102,8 +96,7 @@ export default function SettingsPage() {
                             e.currentTarget.scrollIntoView({
                               behavior: "smooth",
                               inline: "center",
-                              block: "nearest",
-                            });
+                              block: "nearest" });
                           }}
                           aria-current={active ? "page" : undefined}
                           className={`relative flex shrink-0 items-center gap-2 whitespace-nowrap px-3 py-3 text-sm transition-colors md:w-full md:justify-between md:rounded-lg md:py-2 ${

@@ -2,11 +2,10 @@
 
 import { ArrowBigDown, ArrowBigUp, CheckCircle2, ChevronDown, MessageSquare, Minus, MoreHorizontal, Plus, Share2, Shield } from "lucide-react";
 import { Composer } from "./comment-composer";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { getTimeSince } from "@/libs/format";
 import { Comment } from "@/libs/types";
 import { downvoteComment, upvoteComment } from "@/libs/api";
-import { getAccessToken } from "@/app/actions/post-votes";
 import { Avatar } from "@/components/shared/ui";
 
 
@@ -32,14 +31,13 @@ export function CommentNode({
   const [vote, setVote] = useState<number>(comment.score);
   const [currentComment, setCurrentComment] = useState<Comment>(comment);
 
-  const replies: Comment[] = comment.replies.sort((a,b)=> a.score - b.score);
+  const replies = useMemo(() => [...comment.replies].sort((a, b) => b.score - a.score), [comment.replies]);
   const replyCount = countAll(comment.replies);
 
 
   const upVote = async () => {
-    const access = await getAccessToken()
     if (currentComment.id) {
-      const res = await upvoteComment(currentComment.id, access);
+      const res = await upvoteComment(currentComment.id);
       setVote(res.score);
       setCurrentComment(res);
     }
@@ -47,9 +45,8 @@ export function CommentNode({
   }
 
   const downVote = async () => {
-    const access = await getAccessToken()
     if (currentComment.id) {
-      const res = await downvoteComment(currentComment.id, access);
+      const res = await downvoteComment(currentComment.id);
       setVote(res.score);
       setCurrentComment(res);
     }
@@ -201,7 +198,7 @@ export function CommentNode({
               <div className="mt-3">
                 <Composer
                   autoFocus
-                  placeholder={`Reply to ${currentComment.author}...`}
+                  placeholder={`Reply to ${currentComment.author.profile?.first_name ?? "this comment"}...`}
                   submitLabel="Reply"
                   onSubmit={handleReply}
                   onCancel={() => setReplying(false)}

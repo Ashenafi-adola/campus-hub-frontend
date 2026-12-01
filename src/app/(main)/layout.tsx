@@ -2,8 +2,7 @@ import MobileFooter from '@/components/main/layout/mobile-footer'
 import SideBar from '@/components/main/layout/side-bar'
 import SiteHeader from '@/components/main/layout/site-header'
 import { AuthProvider } from '@/context/auth-context'
-import { httpDriver } from '@/libs/auth/http-driver'
-import { readSession } from '@/libs/auth/session'
+import { getCurrentUser } from '@/libs/auth/session'
 import { redirect } from 'next/navigation'
 import React from 'react'
 
@@ -12,9 +11,10 @@ type Props = {
 }
 
 async function Layout({ children }: Props) {
-    const { access } = await readSession();
-    if (!access) redirect("/signin");
-    const user = await httpDriver.me(access);
+    // Cached per request, and returns null instead of throwing when the session is
+    // invalid, so an expired or revoked login sends people to sign in, not to a crash page.
+    const user = await getCurrentUser();
+    if (!user) redirect("/signin");
     return (
         <AuthProvider value={{ user }}>
             <div className="min-h-screen bg-[#f7f6f2] dark:bg-neutral-950">

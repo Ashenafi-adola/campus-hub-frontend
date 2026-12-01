@@ -14,13 +14,9 @@ import {
   Trophy,
 } from "lucide-react";
 
-import {
-  downvotePostForCurrentUser,
-  upvotePostForCurrentUser,
-} from "@/app/actions/post-votes";
 import { PostActionsMenu } from "@/components/main/post-actions";
 import { Avatar } from "@/components/shared/ui";
-import { saveUnsave } from "@/libs/api";
+import { downvotePost, saveUnsave, upvotePost } from "@/libs/api";
 import { getTimeSince, plural } from "@/libs/format";
 import type { Post, PostType } from "@/libs/types";
 
@@ -65,7 +61,7 @@ export function Hero({ post, rank = 1 }: { post: Post; rank?: number }) {
     }
   };
 
-  const vote = async (action: typeof upvotePostForCurrentUser) => {
+  const vote = async (action: typeof upvotePost) => {
     if (voting) return;
     setVoting(true);
     try {
@@ -121,8 +117,8 @@ export function Hero({ post, rank = 1 }: { post: Post; rank?: number }) {
             post={currentPost}
             detailHref={detailHref}
             voting={voting}
-            onUpvote={() => vote(upvotePostForCurrentUser)}
-            onDownvote={() => vote(downvotePostForCurrentUser)}
+            onUpvote={() => vote(upvotePost)}
+            onDownvote={() => vote(downvotePost)}
             light
           />
           <div className="flex items-center gap-2.5">
