@@ -1,6 +1,6 @@
 "use client";
 
-import { Compass, Users } from "lucide-react";
+import { BarChart3, Compass, HelpCircle, ImageIcon, MessageSquare, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
@@ -8,7 +8,8 @@ import CommunityCard from "@/components/main/community/community-card";
 import { CommunityGridSkeleton } from "@/components/main/laoding-skeletons";
 import { PostFiltersBar, usePostFilters } from "@/components/main/posts/filter";
 import { PostList } from "@/components/main/posts/post-list";
-import { EmptyState } from "@/components/shared/ui";
+import { Avatar, EmptyState } from "@/components/shared/ui";
+import { useAuth } from "@/context/auth-context";
 import { useCommunities, useMyCommunities } from "@/hooks/use-communities";
 import { usePosts, type InitialPosts } from "@/hooks/use-posts";
 import type { Community } from "@/libs/types";
@@ -47,6 +48,46 @@ function useHomeTab() {
   );
 
   return { tab, setTab };
+}
+
+const QUICK_POSTS = [
+  { type: "question", label: "Question", icon: HelpCircle, color: "text-indigo-600" },
+  { type: "discussion", label: "Discussion", icon: MessageSquare, color: "text-emerald-600" },
+  { type: "image", label: "Image", icon: ImageIcon, color: "text-amber-600" },
+  { type: "poll", label: "Poll", icon: BarChart3, color: "text-violet-600" },
+] as const;
+
+/** "What's on your mind?" shortcut to the post form, with the type already chosen. */
+function Composer() {
+  const { user } = useAuth();
+  const name = user.profile?.first_name || user.username;
+  return (
+    <div className="rounded-2xl border border-neutral-200 bg-white p-4 dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="flex items-center gap-3">
+        <Link href={`/u/activity/${user.username}`} aria-label="Your profile">
+          <Avatar profile={user.profile} />
+        </Link>
+        <Link
+          href="/posts/new"
+          className="flex-1 rounded-full bg-neutral-100 px-4 py-2.5 text-sm text-neutral-500 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-400 dark:hover:bg-neutral-700"
+        >
+          What&apos;s on your mind, {name}?
+        </Link>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-1 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+        {QUICK_POSTS.map(({ type, label, icon: Icon, color }) => (
+          <Link
+            key={type}
+            href={`/posts/new?type=${type}`}
+            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-neutral-600 hover:bg-neutral-100 dark:text-neutral-300 dark:hover:bg-neutral-800"
+          >
+            <Icon className={`h-4 w-4 ${color}`} />
+            {label}
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function TabBar({ tab, onChange }: { tab: HomeTab; onChange: (tab: HomeTab) => void }) {
@@ -210,6 +251,7 @@ export function HomeFeed({ initial }: { initial?: InitialPosts }) {
 
   return (
     <>
+      <Composer />
       <TabBar tab={tab} onChange={setTab} />
 
       {tab === "communities" ? (

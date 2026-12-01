@@ -4,8 +4,8 @@ import PostForm from "@/components/main/posts/post-form";
 import { useAuth } from "@/context/auth-context";
 import { getPost } from "@/libs/api";
 import { BarChart3, HelpCircle, ImageIcon, Lightbulb, MessageSquare } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
 
 type PostType = "question" | "discussion" | "image" | "poll";
@@ -63,8 +63,14 @@ const TIPS: Record<PostType, string[]> = {
     "Pick a duration that fits the topic",
   ] };
 
-export default function CreatePostPage() {
-  const [type, setType] = useState<PostType>("question");
+const POST_TYPE_IDS: PostType[] = ["question", "discussion", "image", "poll"];
+
+function CreatePostContent() {
+  // /posts/new?type=poll opens the form on that type (used by "Ask Question" and the home composer)
+  const requested = useSearchParams().get("type");
+  const [type, setType] = useState<PostType>(
+    POST_TYPE_IDS.includes(requested as PostType) ? (requested as PostType) : "question"
+  );
   const { action } = useParams()
   const { user } = useAuth();
   const router = useRouter();
@@ -150,5 +156,14 @@ export default function CreatePostPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CreatePostPage() {
+  // useSearchParams requires a Suspense boundary
+  return (
+    <Suspense fallback={null}>
+      <CreatePostContent />
+    </Suspense>
   );
 }

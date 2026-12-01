@@ -6,6 +6,7 @@ import { PostList } from "@/components/main/posts/post-list";
 import { Chip, EmptyState, PageHeader } from "@/components/shared/ui";
 import { usePosts } from "@/hooks/use-posts";
 import { HelpCircle, Plus } from "lucide-react";
+import Link from "next/link";
 
 // Module-level so the reference stays stable between renders.
 const FILTER_OPTIONS: PostFilterOptions = {
@@ -30,12 +31,13 @@ function QuestionsContent() {
         title="Questions"
         subtitle="Browse what students are asking, and help someone out"
         right={
-          <button
+          <Link
+            href="/posts/new?type=question"
             className="flex shrink-0 items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
           >
             <Plus className="h-4 w-4" />
             Ask Question
-          </button>
+          </Link>
         }
       >
         <div className="flex flex-wrap gap-2">
@@ -54,6 +56,8 @@ function QuestionsContent() {
           {SORTS.map((s) => (
             <button
               key={s.id}
+              type="button"
+              aria-pressed={filters.sort === s.id}
               onClick={() => setFilters({ sort: s.id })}
               className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
                 filters.sort === s.id
@@ -83,6 +87,14 @@ function QuestionsContent() {
               filters.answered === "all"
                 ? "Be the first to ask a question."
                 : `No ${filters.answered} questions right now.`
+            }
+            action={
+              <Link
+                href="/posts/new?type=question"
+                className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
+                Ask a question
+              </Link>
             }
           />
         }

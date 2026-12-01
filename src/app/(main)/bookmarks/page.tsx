@@ -1,5 +1,6 @@
 "use client"
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Search,
   ChevronDown,
@@ -18,7 +19,10 @@ import {
   Image as ImageIcon,
   BarChart3,
 } from "lucide-react";
-import { getSavedPosts } from "@/libs/api";
+import { useAuth } from "@/context/auth-context";
+import { useCollections, type Collection } from "@/hooks/use-collections";
+import { PostFeedSkeleton } from "@/components/main/laoding-skeletons";
+import { getSavedPosts, saveUnsave } from "@/libs/api";
 import { SavedPost } from "@/libs/types";
 import QuestionCard from "@/components/main/posts/post-card";
 import { plural } from "@/libs/format";
@@ -31,12 +35,6 @@ type PostType = "question" | "discussion" | "image" | "poll";
 type SortId = "recent" | "oldest" | "votes" | "answers";
 type ViewMode = "list" | "grid";
 
-
-interface Collection {
-  id: string;
-  name: string;
-  color: string;
-}
 
 const TYPE_META: Record<
   PostType,
@@ -57,33 +55,9 @@ const SORT_OPTIONS: { id: SortId; label: string }[] = [
   { id: "answers", label: "Most answers" },
 ];
 
-const COLLECTION_COLORS = [
-  "bg-indigo-500",
-  "bg-emerald-500",
-  "bg-amber-500",
-  "bg-rose-500",
-  "bg-sky-500",
-  "bg-violet-500",
-];
-
-const INITIAL_COLLECTIONS: Collection[] = [
-  { id: "read-later", name: "Read later", color: "bg-sky-500" },
-  { id: "exam", name: "Exam prep", color: "bg-rose-500" },
-  { id: "projects", name: "Project ideas", color: "bg-emerald-500" },
-];
-
 /* ================================================================= */
 /*  Helpers                                                          */
 /* ================================================================= */
-
-// function savedLabel(hours: number) {
-//   if (hours < 1) return "Saved just now";
-//   if (hours < 24) return `Saved ${plural(Math.round(hours), "hour", "hours")} ago`;
-//   const days = Math.round(hours / 24);
-//   if (days < 7) return `Saved ${plural(days, "day", "days")} ago`;
-//   const weeks = Math.round(days / 7);
-//   return `Saved ${plural(weeks, "week", "weeks")} ago`;
-// }
 
 function SideCard({
   title,
@@ -189,140 +163,6 @@ function MoveMenu({
 }
 
 /* ================================================================= */
-/*  Saved post card                                                  */
-/* ================================================================= */
-
-// function SavedCard({
-//   post,
-//   view,
-//   collections,
-//   selecting,
-//   selected,
-//   onToggleSelect,
-//   onUnsave,
-//   onMove,
-// }: {
-//   post: SavedPost;
-//   view: ViewMode;
-//   collections: Collection[];
-//   selecting: boolean;
-//   selected: boolean;
-//   onToggleSelect: (id: string) => void;
-//   onUnsave: (id: string) => void;
-//   onMove: (id: string, collectionId: string | null) => void;
-// }) {
-//   const meta = TYPE_META[post.type];
-//   const collection = collections.find((c) => c.id === post.collectionId);
-
-//   return (
-//     <div
-//       className={`flex gap-3 rounded-2xl border bg-white p-4 transition-colors sm:p-5 ${selected
-//           ? "border-indigo-500 ring-2 ring-indigo-500/20"
-//           : "border-neutral-200 hover:border-neutral-300"
-//         }`}
-//     >
-//       {selecting && (
-//         <button
-//           onClick={() => onToggleSelect(post.id)}
-//           aria-label={selected ? "Deselect post" : "Select post"}
-//           aria-pressed={selected}
-//           className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md border-2 transition-colors ${selected
-//               ? "border-indigo-600 bg-indigo-600"
-//               : "border-neutral-300 bg-white hover:border-indigo-400"
-//             }`}
-//         >
-//           {selected && <Check className="h-3 w-3 text-white" strokeWidth={4} />}
-//         </button>
-//       )}
-
-//       <div className="flex min-w-0 flex-1 flex-col">
-//         <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 text-xs">
-//           <span
-//             className={`rounded-full px-2.5 py-1 font-semibold ${meta.chip}`}
-//           >
-//             {meta.label}
-//           </span>
-//           <a href="#" className="font-semibold text-indigo-600 hover:underline">
-//             {post.community}
-//           </a>
-//           <span className="text-neutral-400">
-//             · {post.author} · {post.postedAt}
-//           </span>
-//           {collection && (
-//             <span className="ml-auto flex items-center gap-1.5 rounded-full bg-neutral-100 px-2.5 py-1 font-semibold text-neutral-600">
-//               <span className={`h-2 w-2 rounded-full ${collection.color}`} />
-//               {collection.name}
-//             </span>
-//           )}
-//         </div>
-
-//         <a
-//           href="#"
-//           className="mt-2.5 text-[17px] font-bold leading-snug text-neutral-900 hover:text-indigo-700"
-//         >
-//           {post.title}
-//         </a>
-
-//         {post.body && (
-//           <p
-//             className={`mt-1.5 text-sm leading-relaxed text-neutral-500 ${view === "grid" ? "line-clamp-3" : "line-clamp-2"
-//               }`}
-//           >
-//             {post.body}
-//           </p>
-//         )}
-
-//         <div className="mt-3 flex flex-wrap gap-2">
-//           {post.tags.slice(0, 3).map((tag) => (
-//             <span
-//               key={tag}
-//               className="rounded-md bg-neutral-100 px-2.5 py-1 text-xs font-medium text-neutral-600"
-//             >
-//               {tag}
-//             </span>
-//           ))}
-//         </div>
-
-//         {/* Spacer keeps footers aligned across a row in grid view */}
-//         <div className="flex-1" />
-
-//         <div className="mt-4 flex items-center justify-between gap-3 border-t border-neutral-100 pt-3.5">
-//           <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-sm text-neutral-500">
-//             <span className="flex items-center gap-1 font-semibold text-neutral-700">
-//               <ChevronUp className="h-4 w-4" />
-//               {post.upvotes}
-//             </span>
-//             <span className="flex items-center gap-1.5">
-//               <MessageSquare className="h-4 w-4" />
-//               {plural(post.answers, "answer", "answers")}
-//             </span>
-//             <span className="text-xs text-neutral-400">
-//               {savedLabel(post.savedAgeHours)}
-//             </span>
-//           </div>
-
-//           <div className="flex shrink-0 items-center">
-//             <MoveMenu
-//               collections={collections}
-//               current={post.collectionId}
-//               onMove={(cid) => onMove(post.id, cid)}
-//             />
-//             <button
-//               onClick={() => onUnsave(post.id)}
-//               aria-label="Remove from saved"
-//               title="Remove from saved"
-//               className="rounded-full p-2 text-indigo-600 hover:bg-indigo-50"
-//             >
-//               <Bookmark className="h-4 w-4 fill-indigo-600" />
-//             </button>
-//           </div>
-//         </div>
-//       </div>
-//     </div>
-//   );
-// }
-
-/* ================================================================= */
 /*  Empty states                                                     */
 /* ================================================================= */
 
@@ -352,8 +192,13 @@ function EmptyState({
 /* ================================================================= */
 
 export default function SavedPostsPage() {
-  const [collections, setCollections] =
-    useState<Collection[]>(INITIAL_COLLECTIONS);
+  const { user } = useAuth();
+  const { collections, assignments, assign, create, remove: removeCollection, prune } =
+    useCollections(user.username);
+
+  const [saveds, setSaveds] = useState<SavedPost[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const [activeCollection, setActiveCollection] = useState<string>("all");
   const [typeFilter, setTypeFilter] = useState<PostType | "all">("all");
@@ -367,25 +212,45 @@ export default function SavedPostsPage() {
 
   const [creating, setCreating] = useState(false);
   const [newName, setNewName] = useState("");
-  const [saveds, setSaveds] = useState<SavedPost[]>([])
 
   const [toast, setToast] = useState<{
     message: string;
     undo?: () => void;
   } | null>(null);
 
-  useEffect(()=>{
-    getSavedPosts().then(res=>setSaveds(res)).catch(error=>console.log(error))
-  }, [])
+  const load = useCallback(async () => {
+    try {
+      const res = await getSavedPosts();
+      setSaveds(res);
+      setLoadError(null);
+      prune(res.map((p) => p.post.id));
+    } catch (error) {
+      console.error(error);
+      setLoadError("We couldn't load your saved posts.");
+    } finally {
+      setLoading(false);
+    }
+  }, [prune]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void load();
+  }, [load]);
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 5000);
+    const t = setTimeout(() => setToast(null), 6000);
     return () => clearTimeout(t);
   }, [toast]);
 
   /* ---- derived data ---- */
-  const inCollection = saveds
+  const inCollection = useMemo(
+    () =>
+      activeCollection === "all"
+        ? saveds
+        : saveds.filter((p) => assignments[p.post.id] === activeCollection),
+    [saveds, assignments, activeCollection]
+  );
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -397,9 +262,10 @@ export default function SavedPostsPage() {
             s.toLowerCase().includes(q)
           ))
     );
-    if (sort === "recent") list.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-    if (sort === "oldest") list.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-    if (sort === "votes") list.sort((a, b) => b.post.upvote - a.post.upvote);
+    const savedAt = (p: SavedPost) => new Date(p.created_at).getTime();
+    if (sort === "recent") list.sort((a, b) => savedAt(b) - savedAt(a));
+    if (sort === "oldest") list.sort((a, b) => savedAt(a) - savedAt(b));
+    if (sort === "votes") list.sort((a, b) => b.post.score - a.post.score);
     if (sort === "answers") list.sort((a, b) => b.post.comment_count - a.post.comment_count);
     return list;
   }, [inCollection, typeFilter, query, sort]);
@@ -409,11 +275,14 @@ export default function SavedPostsPage() {
       type: t,
       count: visible.filter((p) => p.post.post_type === t).length,
     }));
-    const byCommunity = new Map<string, number>();
-    visible.forEach((p) =>
-      byCommunity.set(p.post.community.name, (byCommunity.get(p.post.community.name) ?? 0) + 1)
-    );
-    const top = Array.from(byCommunity.entries()).sort((a, b) => b[1] - a[1])[0];
+    const byCommunity = new Map<number, { name: string; slug: string; count: number }>();
+    visible.forEach((p) => {
+      const c = p.post.community;
+      const cur = byCommunity.get(c.id) ?? { name: c.name, slug: c.slug, count: 0 };
+      cur.count += 1;
+      byCommunity.set(c.id, cur);
+    });
+    const top = Array.from(byCommunity.values()).sort((a, b) => b.count - a.count)[0];
     return { byType, top };
   }, [visible]);
 
@@ -425,43 +294,70 @@ export default function SavedPostsPage() {
     visible.length > 0 && selectedVisible.length === visible.length;
 
   /* ---- actions ---- */
-  // const removePosts = (ids: number[]) => {
-  //   const removed = visible.filter((p) => ids.includes(p.id));
-  //   if (removed.length === 0) return;
-  //   setItems((prev) => prev.filter((p) => !ids.includes(p.id)));
-  //   setSelectedIds(new Set());
-  //   setToast({
-  //     message:
-  //       removed.length === 1
-  //         ? "Removed from saved"
-  //         : `Removed ${removed.length} posts from saved`,
-  //     undo: () => {
-  //       setItems((prev) => [...prev, ...removed]);
-  //       setToast(null);
-  //     },
-  //   });
-  // };
+  // Brings back posts that were just un-saved. Bookmarks get new ids, so reload the list.
+  const restoreSaved = async (items: SavedPost[]) => {
+    setToast(null);
+    await Promise.allSettled(items.map((i) => saveUnsave(false, i.post.id)));
+    await load();
+  };
 
-  const movePosts = (ids: number[], collectionId: string | null) => {
-    setSaveds((prev) =>
-      prev.map((p) => (ids.includes(p.id) ? { ...p, collectionId } : p))
-    );
-    const name =
-      collections.find((c) => c.id === collectionId)?.name ?? "no collection";
+  const removePosts = async (items: SavedPost[]) => {
+    if (items.length === 0) return;
+    const ids = new Set(items.map((i) => i.id));
+    setSaveds((prev) => prev.filter((p) => !ids.has(p.id))); // instant, rolled back on failure
+    setSelectedIds(new Set());
+
+    const results = await Promise.allSettled(items.map((i) => saveUnsave(true, i.post.id)));
+    const removed = items.filter((_, i) => results[i].status === "fulfilled");
+    const failed = items.filter((_, i) => results[i].status === "rejected");
+    if (failed.length > 0) setSaveds((prev) => [...prev, ...failed]);
+
+    if (removed.length === 0) {
+      setToast({ message: "Couldn't remove from saved. Try again." });
+      return;
+    }
     setToast({
       message:
-        ids.length === 1 ? `Moved to ${name}` : `Moved ${ids.length} posts to ${name}`,
+        failed.length > 0
+          ? `Removed ${removed.length}, but ${failed.length} failed`
+          : removed.length === 1
+            ? "Removed from saved"
+            : `Removed ${removed.length} posts from saved`,
+      undo: () => void restoreSaved(removed),
+    });
+  };
+
+  // The card's own bookmark button already talked to the server; just mirror it in the list.
+  const handleCardSaveChange = (item: SavedPost, saved: boolean) => {
+    if (saved) {
+      void load();
+      return;
+    }
+    setSaveds((prev) => prev.filter((p) => p.id !== item.id));
+    setToast({ message: "Removed from saved", undo: () => void restoreSaved([item]) });
+  };
+
+  const toggleSelect = (id: number) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const movePosts = (ids: number[], collectionId: string | null) => {
+    const postIds = saveds.filter((p) => ids.includes(p.id)).map((p) => p.post.id);
+    assign(postIds, collectionId);
+    const name = collections.find((c) => c.id === collectionId)?.name;
+    setToast({
+      message: !name
+        ? "Removed from collection"
+        : ids.length === 1
+          ? `Moved to ${name}`
+          : `Moved ${ids.length} posts to ${name}`,
     });
     setSelectedIds(new Set());
   };
-
-  // const toggleSelect = (id: number) =>
-  //   setSelectedIds((prev) => {
-  //     const next = new Set(prev);
-  //     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
-  //     next.has(id) ? next.delete(id) : next.add(id);
-  //     return next;
-  //   });
 
   const exitSelecting = () => {
     setSelecting(false);
@@ -471,14 +367,23 @@ export default function SavedPostsPage() {
   const createCollection = () => {
     const name = newName.trim();
     if (!name) return;
-    const color = COLLECTION_COLORS[collections.length % COLLECTION_COLORS.length];
-    setCollections((prev) => [
-      ...prev,
-      { id: `c-${Date.now()}`, name, color },
-    ]);
+    if (collections.some((c) => c.name.toLowerCase() === name.toLowerCase())) {
+      setToast({ message: `You already have a collection called "${name}"` });
+      return;
+    }
+    const id = create(name);
+    setActiveCollection(id);
     setNewName("");
     setCreating(false);
     setToast({ message: `Collection "${name}" created` });
+  };
+
+  const deleteActiveCollection = () => {
+    const current = collections.find((c) => c.id === activeCollection);
+    if (!current) return;
+    removeCollection(current.id);
+    setActiveCollection("all");
+    setToast({ message: `Deleted "${current.name}". Your posts are still saved.` });
   };
 
   const clearFilters = () => {
@@ -488,9 +393,10 @@ export default function SavedPostsPage() {
   };
 
   const countFor = (id: string) =>
-    id === "all" ? saveds.length : saveds.filter((p) => p.post.post_type === id).length;
+    id === "all" ? saveds.length : saveds.filter((p) => assignments[p.post.id] === id).length;
 
   const currentSort = SORT_OPTIONS.find((s) => s.id === sort)!;
+  const activeCollectionName = collections.find((c) => c.id === activeCollection)?.name;
 
   /* ---- render ---- */
   return (
@@ -506,7 +412,7 @@ export default function SavedPostsPage() {
               <div>
                 <h1 className="text-xl font-bold text-neutral-900 dark:text-neutral-100">Saved</h1>
                 <p className="text-sm text-neutral-500 dark:text-neutral-400">
-                  {plural(saveds.length, "post", "posts")} saved for later
+                  {loading ? "Loading your saved posts..." : `${plural(saveds.length, "post", "posts")} saved for later`}
                 </p>
               </div>
             </div>
@@ -515,6 +421,7 @@ export default function SavedPostsPage() {
               <button
                 onClick={() => (selecting ? exitSelecting() : setSelecting(true))}
                 disabled={saveds.length === 0}
+                aria-pressed={selecting}
                 className={`rounded-lg px-3.5 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${selecting
                     ? "bg-indigo-600 text-white hover:bg-indigo-700"
                     : "border border-neutral-200 text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
@@ -763,32 +670,71 @@ export default function SavedPostsPage() {
                 Showing {visible.length} of {saveds.length}
               </span>
             )}
-            {hasFilters && (
-              <button
-                onClick={clearFilters}
-                className="font-semibold text-indigo-600 hover:underline"
-              >
-                Clear filters
-              </button>
-            )}
+            <div className="flex items-center gap-4">
+              {activeCollectionName && (
+                <button
+                  onClick={deleteActiveCollection}
+                  className="font-semibold text-neutral-500 hover:text-red-600 hover:underline dark:text-neutral-400"
+                >
+                  Delete &ldquo;{activeCollectionName}&rdquo;
+                </button>
+              )}
+              {hasFilters && (
+                <button
+                  onClick={clearFilters}
+                  className="font-semibold text-indigo-600 hover:underline"
+                >
+                  Clear filters
+                </button>
+              )}
+            </div>
           </div>
         )}
 
         {/* Results */}
-        {saveds.length === 0 ? (
+        {loading ? (
+          <PostFeedSkeleton />
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-200 bg-red-50 px-5 py-6 text-center text-sm text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300"
+          >
+            {loadError}{" "}
+            <button
+              onClick={() => {
+                setLoading(true);
+                void load();
+              }}
+              className="font-semibold underline"
+            >
+              Try again
+            </button>
+          </div>
+        ) : saveds.length === 0 ? (
           <EmptyState
             title="Nothing saved yet"
             text="Tap the bookmark on any post and it will show up here, ready for later."
             action={
-              <button className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">
+              <Link
+                href="/populars"
+                className="inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+              >
                 Browse popular posts
-              </button>
+              </Link>
             }
           />
         ) : visible.length === 0 ? (
           <EmptyState
-            title="No saved posts match"
-            text="Try a different search, or clear your filters to see everything you've saved."
+            title={
+              activeCollectionName && !query.trim() && typeFilter === "all"
+                ? `"${activeCollectionName}" is empty`
+                : "No saved posts match"
+            }
+            text={
+              activeCollectionName && !query.trim() && typeFilter === "all"
+                ? "Choose Select, tick some posts and move them here."
+                : "Try a different search, or clear your filters to see everything you've saved."
+            }
             action={
               <button
                 onClick={clearFilters}
@@ -806,12 +752,41 @@ export default function SavedPostsPage() {
                 : "space-y-4"
             }
           >
-            {visible.map((p) => (
-              <QuestionCard
-                key={p.id}
-                post={p.post}
-              />
-            ))}
+            {visible.map((p) => {
+              const selected = selectedIds.has(p.id);
+              return (
+                <div key={p.id} className="relative">
+                  <QuestionCard
+                    post={p.post}
+                    onSaveChange={(saved) => handleCardSaveChange(p, saved)}
+                  />
+                  {selecting && (
+                    // Covers the card so a click selects it instead of opening it
+                    <button
+                      type="button"
+                      onClick={() => toggleSelect(p.id)}
+                      aria-pressed={selected}
+                      aria-label={`${selected ? "Deselect" : "Select"} ${p.post.title}`}
+                      className={`absolute inset-0 z-10 rounded-2xl border-2 text-left transition-colors ${
+                        selected
+                          ? "border-indigo-500 bg-indigo-500/10"
+                          : "border-transparent bg-white/40 hover:border-indigo-300 dark:bg-neutral-900/40"
+                      }`}
+                    >
+                      <span
+                        className={`absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-md border-2 ${
+                          selected
+                            ? "border-indigo-600 bg-indigo-600"
+                            : "border-neutral-300 bg-white dark:border-neutral-600 dark:bg-neutral-900"
+                        }`}
+                      >
+                        {selected && <Check className="h-4 w-4 text-white" strokeWidth={4} />}
+                      </span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </main>
@@ -855,10 +830,13 @@ export default function SavedPostsPage() {
             {stats.top && (
               <div className="mt-4 border-t border-neutral-100 pt-3 text-xs text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
                 Most saved from{" "}
-                <a href="#" className="font-semibold text-indigo-600 hover:underline">
-                  {stats.top[0]}
-                </a>{" "}
-                ({stats.top[1]})
+                <Link
+                  href={`/communities/${stats.top.slug}`}
+                  className="font-semibold text-indigo-600 hover:underline"
+                >
+                  {stats.top.name}
+                </Link>{" "}
+                ({stats.top.count})
               </div>
             )}
           </SideCard>
@@ -872,7 +850,7 @@ export default function SavedPostsPage() {
             </div>
             <p className="mt-2 text-sm leading-relaxed text-neutral-600 dark:text-neutral-300">
               Group related posts into collections like &quot;Exam prep&quot; so you can
-              find them in seconds.
+              find them in seconds. Collections are kept on this device for now.
             </p>
             <button
               onClick={() => setCreating(true)}
@@ -884,7 +862,6 @@ export default function SavedPostsPage() {
           </div>
         </div>
       </aside>
-      { }
       {selecting && selectedVisible.length > 0 && (
         <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1 rounded-2xl bg-neutral-900 px-3 py-2 text-white shadow-xl">
           <span className="px-3 text-sm font-semibold">
@@ -898,6 +875,7 @@ export default function SavedPostsPage() {
             onMove={(cid) => movePosts(selectedVisible.map((p) => p.id), cid)}
           />
           <button
+            onClick={() => void removePosts(selectedVisible)}
             className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-red-300 hover:bg-white/10"
           >
             <Trash2 className="h-4 w-4" />

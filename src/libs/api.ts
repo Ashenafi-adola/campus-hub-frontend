@@ -175,12 +175,12 @@ export function getPopularPosts(signal?: AbortSignal): Promise<Paginated<Post>> 
     });
 }
 
-export function getPosts(signal?: AbortSignal, myPosts?: boolean): Promise<Post[]> {
-    return request<Post[]>("/posts/", {
-        signal,
-        query: { my_posts: myPosts ? true : undefined },
-        errorMessage: "Failed to load posts",
-    });
+export function getPosts(signal?: AbortSignal, myPosts?: boolean): Promise<Paginated<Post>> {
+  return request<Paginated<Post>>("/posts/", {
+    signal,
+    query: { my_posts: myPosts ? true : undefined },
+    errorMessage: "Failed to load posts",
+  });
 }
 
 export function getPost(id: number, signal?: AbortSignal): Promise<Post> {
@@ -244,7 +244,7 @@ export function deletePost(id: number) {
     })
 }
 
-export function getUserPosts(username: string): Promise<Post[]> {
+export function getUserPosts(username: string): Promise<Paginated<Post>> {
     return request(`/posts/user-posts/${username}/`, {
         method: "GET"
     })

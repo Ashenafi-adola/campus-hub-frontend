@@ -11,8 +11,9 @@ import { Chip, EmptyState } from "@/components/shared/ui";
 import { usePosts } from "@/hooks/use-posts";
 import { useCommunities } from "@/hooks/use-communities";
 import { Community, Post, PostType } from "@/libs/types";
-import { Check, ChevronDown, ChevronUp, Flame } from "lucide-react";
-import { Suspense, useMemo, useState } from "react";
+import { ChevronDown, ChevronUp, Flame } from "lucide-react";
+import Link from "next/link";
+import { Suspense, useMemo } from "react";
 
 const RANGES: { id: PostRange; label: string }[] = [
   { id: "day", label: "Today" },
@@ -25,6 +26,9 @@ const POST_TYPES: PostType[] = ["question", "discussion", "image", "poll"];
 
 // Module-level so the reference stays stable between renders.
 const FILTER_OPTIONS: PostFilterOptions = { defaults: { sort: "hot", range: "week" } };
+
+/** Tags have no filter on the API, so a tag opens a search for it. */
+const tagHref = (tag: string) => `/search?${new URLSearchParams({ q: tag, tab: "posts" })}`;
 
 /** Hero + podium for the first three posts, then the rest of the loaded pages. */
 function renderPopular(list: Post[]) {
@@ -48,8 +52,6 @@ function renderPopular(list: Post[]) {
 }
 
 function PopularContent() {
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [toast, setToast] = useState<string | null>(null);
   const { communities: communityOptions } = useCommunities();
 
   const { filters, setFilters } = usePostFilters(FILTER_OPTIONS);
@@ -209,13 +211,14 @@ function PopularContent() {
                 Trending
               </span>
               {topTags.map(([tag]) => (
-                <span
+                <Link
                   key={tag}
-                  className="shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 ring-1 ring-neutral-200 dark:bg-neutral-900 dark:text-neutral-200 dark:ring-neutral-700"
+                  href={tagHref(tag)}
+                  className="shrink-0 rounded-full bg-white px-3 py-1.5 text-sm font-medium text-neutral-700 ring-1 ring-neutral-200 hover:ring-indigo-400 dark:bg-neutral-900 dark:text-neutral-200 dark:ring-neutral-700"
                 >
                   <span className="text-indigo-500">#</span>
                   {tag}
-                </span>
+                </Link>
               ))}
             </div>
           )}
@@ -231,7 +234,15 @@ function PopularContent() {
             onRetry={retry}
             renderPosts={renderPopular}
             emptyState={
-              <EmptyState icon={Flame} title="No questions found" text="Nothing popular here yet" />
+              <EmptyState
+                icon={Flame}
+                title="Nothing popular here yet"
+                text={
+                  hasFilters || filters.range !== "all"
+                    ? "Try a wider time range or clear the filters."
+                    : "Posts show up here once people start voting."
+                }
+              />
             }
           />
         </main>
@@ -249,10 +260,13 @@ function PopularContent() {
                       <span className="w-4 text-sm font-bold text-neutral-300 dark:text-neutral-600">
                         {i + 1}
                       </span>
-                      <span className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-800 dark:text-neutral-200">
+                      <Link
+                        href={tagHref(tag)}
+                        className="min-w-0 flex-1 truncate text-sm font-semibold text-neutral-800 hover:text-indigo-600 dark:text-neutral-200"
+                      >
                         <span className="text-indigo-500">#</span>
                         {tag}
-                      </span>
+                      </Link>
                       <span className="text-xs text-neutral-400 dark:text-neutral-500">{points}</span>
                     </li>
                   ))}
@@ -275,9 +289,12 @@ function PopularContent() {
                         {i + 1}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
+                        <Link
+                          href={`/u/activity/${c.name}`}
+                          className="block truncate text-sm font-semibold text-neutral-900 hover:text-indigo-600 dark:text-neutral-100"
+                        >
                           {c.name}
-                        </div>
+                        </Link>
                         <div className="truncate text-xs text-neutral-400 dark:text-neutral-500">
                           {c.school}
                         </div>
@@ -307,12 +324,6 @@ function PopularContent() {
         </aside>
       </div>
 
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-xl bg-neutral-900 px-4 py-2.5 text-sm font-medium text-white shadow-lg">
-          <Check className="h-4 w-4 text-emerald-400" strokeWidth={3} />
-          {toast}
-        </div>
-      )}
     </div>
   );
 }

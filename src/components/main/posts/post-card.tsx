@@ -2,8 +2,8 @@
 import React, { memo, useState } from 'react';
 import Image from "next/image";
 import { Post } from '@/libs/types';
-import { ArrowBigDown, ArrowBigUp, Bookmark, MessageSquare, Share2 } from 'lucide-react';
-import { getTimeSince } from '@/libs/format';
+import { ArrowBigDown, ArrowBigUp, Bookmark, Check, MessageSquare, Share2 } from 'lucide-react';
+import { getTimeSince, plural } from '@/libs/format';
 import { PostActionsMenu } from '../post-actions';
 import Link from 'next/link';
 import { CommentThread } from '../comment/comment-thread';
@@ -15,13 +15,20 @@ import dynamic from 'next/dynamic';
 const ImageLightbox = dynamic(() => import('../posts/image-light-box'));
 
 
-function QuestionCard({ post }: { post: Post }) {
+interface QuestionCardProps {
+  post: Post;
+  /** Called after the bookmark was saved or removed on the server (e.g. to update a saved list). */
+  onSaveChange?: (saved: boolean) => void;
+}
+
+function QuestionCard({ post, onSaveChange }: QuestionCardProps) {
   const [votes, setVotes] = useState(post.score);
   const [currentPost, setCurrentPost] = useState<Post>(post);
   const [content, setContent] = useState<string>(post.excerpt);
   const [saved, setSaved] = useState<boolean>(post.is_saved);
   const [open, setOpen] = useState<boolean>(false);
   const [hasOpenedComments, setHasOpenedComments] = useState<boolean>(false);
+  const [copied, setCopied] = useState(false);
   // Index of the image being viewed in the lightbox, or null when it's closed
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const unanswered = post.post_type === "question" && post.comment_count === 0;
@@ -33,20 +40,46 @@ function QuestionCard({ post }: { post: Post }) {
     else setContent(post.excerpt);
   }
 
-  const handleSave = () => {
-    saveUnsave(saved, post.id).then(() => setSaved(!saved)).catch(console.error)
+  // Optimistic: the bookmark flips at once and goes back if the server says no.
+  const handleSave = async () => {
+    const wasSaved = saved;
+    setSaved(!wasSaved);
+    try {
+      await saveUnsave(wasSaved, post.id);
+      onSaveChange?.(!wasSaved);
+    } catch (error) {
+      console.error(error);
+      setSaved(wasSaved);
+    }
   }
 
-  const upVote = async () => {
-    const res = await upvotePost(post.id);
-    setVotes(res.score);
-    setCurrentPost(res);
+  const vote = async (action: typeof upvotePost) => {
+    try {
+      const res = await action(post.id);
+      setVotes(res.score);
+      setCurrentPost(res);
+    } catch (error) {
+      console.error(error);
+    }
   }
+  const upVote = () => vote(upvotePost);
+  const downVote = () => vote(downvotePost);
 
-  const downVote = async () => {
-    const res = await downvotePost(post.id);
-    setVotes(res.score);
-    setCurrentPost(res);
+  // Phones get the native share sheet; desktops get the link copied to the clipboard.
+  const handleShare = async () => {
+    const url = `${window.location.origin}/posts/detail/${post.id}`;
+    try {
+      if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+        await navigator.share({ title: post.title, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      // Closing the share sheet is not an error.
+      if ((error as Error).name !== "AbortError") console.error(error);
+    }
   }
 
   return (
@@ -200,7 +233,7 @@ function QuestionCard({ post }: { post: Post }) {
             <Link href={`/posts/detail/${post.id}`}
               className="flex items-center gap-1.5 hover:text-neutral-800 dark:hover:text-neutral-100">
               <MessageSquare className="h-4 w-4" />
-              {post.comment_count} answers
+              {plural(post.comment_count, post.post_type === "question" ? "answer" : "comment", post.post_type === "question" ? "answers" : "comments")}
             </Link> :
             <button
               onClick={() => {
@@ -209,14 +242,26 @@ function QuestionCard({ post }: { post: Post }) {
               }}
               className="flex items-center gap-1.5 hover:text-neutral-800 dark:hover:text-neutral-100">
               <MessageSquare className="h-4 w-4" />
-              {post.comment_count} answers
+              {plural(post.comment_count, post.post_type === "question" ? "answer" : "comment", post.post_type === "question" ? "answers" : "comments")}
             </button>
           }
-          <button className="flex items-center gap-1.5 hover:text-neutral-800 dark:hover:text-neutral-100">
-            <Share2 className="h-4 w-4" />
-            Share
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-live="polite"
+            className="flex items-center gap-1.5 hover:text-neutral-800 dark:hover:text-neutral-100"
+          >
+            {copied ? <Check className="h-4 w-4 text-emerald-500" /> : <Share2 className="h-4 w-4" />}
+            {copied ? "Link copied" : "Share"}
           </button>
-          <button onClick={() => handleSave()} className="hover:text-neutral-800 dark:hover:text-neutral-100">
+          <button
+            type="button"
+            onClick={handleSave}
+            aria-label={saved ? "Remove from saved" : "Save post"}
+            aria-pressed={saved}
+            title={saved ? "Remove from saved" : "Save post"}
+            className="hover:text-neutral-800 dark:hover:text-neutral-100"
+          >
             <Bookmark className={`h-4 w-4 ${saved ? "fill-neutral-900 text-neutral-900 dark:fill-neutral-100 dark:text-neutral-100" : ""}`} />
           </button>
           <PostActionsMenu post={post} />
