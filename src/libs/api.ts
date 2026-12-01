@@ -13,78 +13,25 @@ import {
     SavedPost,
     UserRegistrationData,
 } from "./types";
-import { getAccessToken } from "@/app/actions/post-votes";
+import { invalidateQuery } from "./query-cache";
+import { ApiError, buildQueryString, extractApiError, parseJson, toFieldErrors, type QueryValue } from "./api-core";
+import { redirect } from "next/navigation";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
+export { ApiError } from "./api-core";
 
-const DEFAULT_ERROR = "Something went wrong. Please try again.";
-const VALIDATION_ERROR = "Validation failed. Please check your inputs.";
-
-/* -------------------------------------------------------------------------- */
-/*  Errors                                                                    */
-/* -------------------------------------------------------------------------- */
-
-type FieldErrors = Record<string, string[]>;
-
-export class ApiError extends Error {
-    status: number;
-    fieldErrors: FieldErrors;
-
-    constructor(message: string, status: number, fieldErrors: FieldErrors = {}) {
-        super(message);
-        this.name = "ApiError";
-        this.status = status;
-        this.fieldErrors = fieldErrors;
-    }
-}
-
-/** Pulls the most useful human-readable message out of a DRF-style error body. */
-function extractApiError(data: unknown): string {
-    if (!data || typeof data !== "object") return DEFAULT_ERROR;
-    const record = data as Record<string, unknown>;
-
-    for (const key of ["detail", "message", "error"]) {
-        const value = record[key];
-        if (typeof value === "string" && value.trim()) return value;
-    }
-
-    const nonFieldErrors = record.non_field_errors ?? record.nonFieldErrors;
-    if (Array.isArray(nonFieldErrors) && nonFieldErrors.length > 0) {
-        return String(nonFieldErrors[0]);
-    }
-
-    for (const value of Object.values(record)) {
-        if (Array.isArray(value) && value.length > 0) return String(value[0]);
-        if (typeof value === "string" && value.trim()) return value;
-    }
-
-    return VALIDATION_ERROR;
-}
-
-/** Normalises `{ field: "msg" | ["msg", ...] }` into `{ field: ["msg", ...] }`. */
-function toFieldErrors(data: unknown): FieldErrors {
-    const fieldErrors: FieldErrors = {};
-    if (!data || typeof data !== "object") return fieldErrors;
-
-    for (const [key, value] of Object.entries(data)) {
-        if (Array.isArray(value)) {
-            fieldErrors[key] = value.map(String);
-        } else if (typeof value === "string") {
-            fieldErrors[key] = [value];
-        }
-    }
-    return fieldErrors;
-}
-
-/* -------------------------------------------------------------------------- */
-/*  Request helper                                                            */
-/* -------------------------------------------------------------------------- */
+/**
+ * Browser API client.
+ *
+ * Every call goes to our own `/api/proxy/...` route. That route reads the httpOnly
+ * session cookie on the server and adds the Authorization header itself, so the
+ * access token never exists in client-side JavaScript (an XSS bug can't steal it).
+ * For server-side fetching use `api.server.ts` instead.
+ */
+const PROXY_BASE = "/api/proxy";
 
 // Endpoints without a response type yet. Replace with real types as you add them.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type UntypedResponse = any;
-
-type QueryValue = string | number | boolean | undefined;
 
 interface RequestOptions {
     method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -92,10 +39,6 @@ interface RequestOptions {
     body?: FormData | object;
     query?: Record<string, QueryValue>;
     signal?: AbortSignal;
-    /** Explicit access token. Falls back to the session token when omitted. */
-    token?: string | null;
-    /** Set to false for public endpoints (login, register, ...). */
-    auth?: boolean;
     /**
      * Message used when the request fails. When omitted, the message is
      * taken from the server's response body instead.
@@ -103,30 +46,16 @@ interface RequestOptions {
     errorMessage?: string;
 }
 
-async function parseJson(res: Response): Promise<unknown> {
-    if (res.status === 204) return null;
-    const text = await res.text();
-    if (!text) return null;
-    try {
-        return JSON.parse(text);
-    } catch {
-        return null;
-    }
-}
+let redirectingToSignin = false;
 
 async function request<T = UntypedResponse>(path: string, options: RequestOptions = {}): Promise<T> {
-    if (!API_URL) {
-        throw new Error("NEXT_PUBLIC_API_URL is not configured");
+    if (typeof window === "undefined") {
+        throw new Error("libs/api.ts is browser-only. Use libs/api.server.ts on the server.");
     }
 
-    const { method = "GET", body, query, signal, token, auth = true, errorMessage } = options;
+    const { method = "GET", body, query, signal, errorMessage } = options;
 
     const headers = new Headers();
-    if (auth) {
-        const accessToken = token ?? (await getAccessToken());
-        if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
-    }
-
     let requestBody: BodyInit | undefined;
     if (body instanceof FormData) {
         // Let the browser set the multipart boundary.
@@ -136,22 +65,24 @@ async function request<T = UntypedResponse>(path: string, options: RequestOption
         requestBody = JSON.stringify(body);
     }
 
-    const search = new URLSearchParams();
-    for (const [key, value] of Object.entries(query ?? {})) {
-        if (value !== undefined) search.set(key, String(value));
-    }
-    const queryString = search.size > 0 ? `?${search}` : "";
-
-    const res = await fetch(`${API_URL}${path}${queryString}`, {
+    // /api/proxy/posts, not /api/proxy/posts/ (Next would 308-redirect the slash form).
+    // The proxy adds the trailing slash back before calling the Django API.
+    const res = await fetch(`${PROXY_BASE}${path.replace(/\/+$/, "")}${buildQueryString(query)}`, {
         method,
         headers,
         body: requestBody,
         signal,
+        credentials: "same-origin",
     });
 
     const data = await parseJson(res);
 
     if (!res.ok) {
+        // The session is gone (expired or revoked): send the user back to sign in once.
+        if (res.status === 401 && !redirectingToSignin) {
+            redirectingToSignin = true;
+            redirect("/signin");
+        }
         const message = errorMessage ? `${errorMessage} (${res.status})` : extractApiError(data);
         throw new ApiError(message, res.status, toFieldErrors(data));
     }
@@ -179,7 +110,6 @@ export function postRegistrationData(payload: UserRegistrationData): Promise<Use
     return request<UserRegistrationData>("/auth/register/", {
         method: "POST",
         body: formData,
-        auth: false,
     });
 }
 
@@ -189,14 +119,14 @@ export function verifyEmail(payload: { email: string; action: string; code?: str
     formData.append("email", payload.email);
     if (payload.code) formData.append("code", payload.code);
 
-    return request("/auth/verify/", { method: "POST", body: formData, auth: false });
+    return request("/auth/verify/", { method: "POST", body: formData });
 }
 
 export function forgotPasswordRequest(payload: Record<string, string>) {
     const formData = new FormData();
     formData.append("email", payload.email);
 
-    return request("/auth/password-reset/", { method: "POST", body: formData, auth: false });
+    return request("/auth/password-reset/", { method: "POST", body: formData });
 }
 
 export function resetPasswordRequest(payload: Record<string, string>) {
@@ -204,7 +134,7 @@ export function resetPasswordRequest(payload: Record<string, string>) {
     formData.append("new_password", payload.password);
     formData.append("token", payload.token);
 
-    return request("/auth/password-reset/confirm/", { method: "POST", body: formData, auth: false });
+    return request("/auth/password-reset/confirm/", { method: "POST", body: formData });
 }
 
 /* -------------------------------------------------------------------------- */
@@ -215,12 +145,10 @@ export function resetPasswordRequest(payload: Record<string, string>) {
 
 export async function getPostsPage(
     params: PostQuery = {},
-    signal?: AbortSignal,
-    access?: string
+    signal?: AbortSignal
 ): Promise<Paginated<Post>> {
     const data = await request<Post[] | Paginated<Post>>("/posts/", {
         signal,
-        token: access,
         query: {
             page: params.page,
             page_size: params.pageSize,
@@ -230,6 +158,7 @@ export async function getPostsPage(
             community: params.community,
             answered: params.answered,
             my_posts: params.myPosts ? true : undefined,
+            created_after: params.createdAfter,
         },
         errorMessage: "Failed to load posts",
     });
@@ -239,27 +168,24 @@ export async function getPostsPage(
     return data;
 }
 
-export function getPopularPosts(signal?: AbortSignal, access?: string): Promise<Paginated<Post>> {
+export function getPopularPosts(signal?: AbortSignal): Promise<Paginated<Post>> {
     return request<Paginated<Post>>("/posts/popular/", {
         signal,
-        token: access,
         errorMessage: "Failed to load popular posts",
     });
 }
 
-export function getPosts(signal?: AbortSignal, access?: string, myPosts?: boolean): Promise<Post[]> {
+export function getPosts(signal?: AbortSignal, myPosts?: boolean): Promise<Post[]> {
     return request<Post[]>("/posts/", {
         signal,
-        token: access,
         query: { my_posts: myPosts ? true : undefined },
         errorMessage: "Failed to load posts",
     });
 }
 
-export function getPost(id: number, access?: string, signal?: AbortSignal ): Promise<Post> {
+export function getPost(id: number, signal?: AbortSignal): Promise<Post> {
     return request<Post>(`/posts/${id}/`, {
         signal,
-        token: access,
         errorMessage: "Failed to load posts",
     });
 }
@@ -327,20 +253,18 @@ export function getUserProfile(username: string): Promise<Profile> {
     return request(`/auth/profile/${username}/`)
 }
 
-export function upvotePost(id: number, access: string) {
-    return request(`/posts/${id}/upvote/`, {
+export function upvotePost(id: number): Promise<Post> {
+    return request<Post>(`/posts/${id}/upvote/`, {
         method: "POST",
         body: {},
-        token: access,
         errorMessage: "Couldn't upvote the post",
     });
 }
 
-export function downvotePost(id: number, access: string) {
-    return request(`/posts/${id}/downvote/`, {
+export function downvotePost(id: number): Promise<Post> {
+    return request<Post>(`/posts/${id}/downvote/`, {
         method: "POST",
         body: {},
-        token: access,
         errorMessage: "Couldn't downvote the post",
     });
 }
@@ -380,7 +304,7 @@ export function getCommunity(slug: string | undefined, signal?: AbortSignal): Pr
     });
 }
 
-export function createCommunity(payload: NewCommunity, token: string): Promise<Community> {
+export function createCommunity(payload: NewCommunity): Promise<Community> {
     const formData = new FormData();
     formData.append("name", payload.name);
     formData.append("description", payload.description);
@@ -393,8 +317,10 @@ export function createCommunity(payload: NewCommunity, token: string): Promise<C
     return request<Community>("/communities/", {
         method: "POST",
         body: formData,
-        token,
         errorMessage: "Couldn't create a community",
+    }).then((community) => {
+        invalidateQuery("communities");
+        return community;
     });
 }
 
@@ -404,6 +330,9 @@ export function joinLeaveCommunity(isMember: boolean, slug: string) {
     return request(`/communities/${slug}/${action}/`, {
         method: "POST",
         errorMessage: `Failed to ${action} the community`,
+    }).then((result) => {
+        invalidateQuery("communities");
+        return result;
     });
 }
 
@@ -425,29 +354,26 @@ export function getComments(postId: number): Promise<Comment[]> {
     });
 }
 
-export function postComment(comment: NewComment, token: string): Promise<Comment> {
+export function postComment(comment: NewComment): Promise<Comment> {
     return request<Comment>("/comments/", {
         method: "POST",
         body: comment,
-        token,
         errorMessage: "Couldn't post the comment",
     });
 }
 
-export function upvoteComment(id: number, access: string) {
+export function upvoteComment(id: number) {
     return request(`/comments/${id}/upvote/`, {
         method: "POST",
         body: {},
-        token: access,
         errorMessage: "Couldn't upvote the comment",
     });
 }
 
-export function downvoteComment(id: number, access: string) {
+export function downvoteComment(id: number) {
     return request(`/comments/${id}/downvote/`, {
         method: "POST",
         body: {},
-        token: access,
         errorMessage: "Couldn't downvote the comment",
     });
 }
