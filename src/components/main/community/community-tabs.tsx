@@ -13,6 +13,7 @@ import { Community, CommunityMemeber, Post } from "@/libs/types";
 import { PostFeedSkeleton } from "../laoding-skeletons";
 import QuestionCard from "../posts/post-card";
 import { Avatar, EmptyState } from "@/components/shared/ui";
+import Link from "next/link";
 
 
 
@@ -186,7 +187,7 @@ export function MembersTab({members}:{members: CommunityMemeber[]}) {
 
 function MemberRow({ member }: { member: CommunityMemeber }) {
   return (
-    <div className="flex items-center gap-3 px-4 py-3">
+    <Link href={`/u/activity/${member.user.username}`} className="flex items-center gap-3 px-4 py-3">
       <Avatar profile={member.user.profile}/>
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-semibold text-neutral-900 dark:text-neutral-100">
@@ -200,7 +201,7 @@ function MemberRow({ member }: { member: CommunityMemeber }) {
       <button className="shrink-0 rounded-lg p-1.5 text-neutral-300 hover:bg-neutral-50 hover:text-neutral-500 dark:text-neutral-600 dark:hover:bg-neutral-800 dark:hover:text-neutral-300">
         <MoreHorizontal className="h-4 w-4" />
       </button>
-    </div>
+    </Link>
   );
 }
 
