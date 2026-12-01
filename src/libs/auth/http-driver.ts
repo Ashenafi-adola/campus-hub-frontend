@@ -1,12 +1,10 @@
+import { apiBaseUrl } from "../api-url";
 import { headers } from "next/headers";
 import { AuthDriver, AuthTokens, AuthUser, LoginInfo, Session } from "./types";
 import { AuthApiError } from "../types";
 
 
-const API_URL =
-  process.env.API_INTERNAL_URL ??
-  process.env.NEXT_PUBLIC_API_URL ??
-  "http://localhost:8000";
+const API_URL = apiBaseUrl();
 
 const AUTH = `${API_URL}/auth`;
 
@@ -77,7 +75,13 @@ async function post<T>(path:string, body: unknown): Promise<T> {
 }
 
 
+/**
+ * Only forward the client IP when a reverse proxy we control sets it
+ * (TRUST_PROXY_HEADERS=true). Otherwise any visitor could send their own
+ * X-Forwarded-For and dodge the backend's rate limiting or poison its logs.
+ */
 async function getForwardedHeaders(): Promise<Record<string, string>> {
+  if (process.env.TRUST_PROXY_HEADERS !== "true") return {};
   try {
     const h = await headers();
     const forwardedFor = h.get("x-forwarded-for") ?? h.get("x-real-ip");

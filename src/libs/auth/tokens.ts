@@ -1,9 +1,8 @@
+import { apiBaseUrl } from "../api-url";
+import { jwtDecode } from "jwt-decode";
 import type { AuthTokens } from "./types";
 
-const API_URL =
-    process.env.API_INTERNAL_URL ??
-    process.env.NEXT_PUBLIC_API_URL ??
-    "http://localhost:8000";
+const API_URL = apiBaseUrl();
 
 type RefreshPayload = {
     access?: unknown;
@@ -42,4 +41,16 @@ export async function refreshToken(refresh: string): Promise<AuthTokens> {
         access: payload.access,
         refresh: typeof payload.refresh === "string" ? payload.refresh : refresh,
     };
+}
+
+
+/** True when the access token is missing, unreadable or expires within `skewMs`. */
+export function accessNeedsRefresh(token: string | undefined, skewMs = 30_000): boolean {
+    if (!token) return true;
+    try {
+        const { exp } = jwtDecode<{ exp?: number }>(token);
+        return typeof exp !== "number" || exp * 1000 <= Date.now() + skewMs;
+    } catch {
+        return true;
+    }
 }

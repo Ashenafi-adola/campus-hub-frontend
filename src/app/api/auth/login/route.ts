@@ -12,11 +12,13 @@ export async function POST(request: Request) {
     if (blocked) return blocked    
 
     try {
-        const input = (await request.json()) as LoginInfo;
-        const { access, refresh, user } = await httpDriver.login({
-            email: input.email.trim() ?? "",
-            password: input.password ?? "",
-        });
+        const input = (await request.json()) as Partial<LoginInfo> | null;
+        const email = typeof input?.email === "string" ? input.email.trim() : "";
+        const password = typeof input?.password === "string" ? input.password : "";
+        if (!email || !password || email.length > 254 || password.length > 1024) {
+            throw new AuthApiError(400, { detail: "Enter a valid email and password." });
+        }
+        const { access, refresh, user } = await httpDriver.login({ email, password });
         if (!user.is_verified) {
             throw new AuthApiError(403, {"detail": "Verify your account to singin."})
         }

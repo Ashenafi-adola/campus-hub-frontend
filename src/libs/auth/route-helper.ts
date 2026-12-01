@@ -2,17 +2,34 @@ import { NextResponse } from "next/server";
 import { AuthApiError } from "../types";
 
 
+const BLOCKED = () => NextResponse.json({ detail: "Request blocked." }, { status: 403 });
+
+/**
+ * CSRF guard for cookie-authenticated, state-changing requests.
+ * Browsers always send `Sec-Fetch-Site` and (on POST/PUT/PATCH/DELETE) `Origin`,
+ * so a cross-site page can't forge either. Extra hosts that are allowed to call
+ * us (for example when a reverse proxy rewrites Host) go in ALLOWED_ORIGINS,
+ * comma separated, e.g. "https://campushub.example.com".
+ */
 export function rejectCrossOrigin(request: Request): NextResponse | null {
+    const site = request.headers.get("sec-fetch-site");
+    if (site && site !== "same-origin" && site !== "none") return BLOCKED();
+
     const origin = request.headers.get("origin");
     if (!origin) return null;
 
-    const host = request.headers.get("host");
-    try {
-        if (new URL(origin).host === host) return null;
-    } catch {
+    const allowed = (process.env.ALLOWED_ORIGINS ?? "")
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean);
+    if (allowed.includes(origin)) return null;
 
+    try {
+        if (new URL(origin).host === request.headers.get("host")) return null;
+    } catch {
+        /* malformed Origin header: fall through and block */
     }
-    return NextResponse.json({ detail: "Request blocked."}, { status: 403});
+    return BLOCKED();
 }
 
 export function errorResponse(error: unknown): NextResponse {
