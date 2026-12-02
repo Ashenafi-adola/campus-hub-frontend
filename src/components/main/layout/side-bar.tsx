@@ -3,6 +3,7 @@
 import { useMyCommunities } from '@/hooks/use-communities';
 import { Community } from '@/libs/types';
 import { getInitials } from '@/libs/format';
+import { resolveImageUrl } from '@/libs/image-url';
 import {
     Bookmark,
     ChevronDown,
@@ -66,7 +67,7 @@ export function isRouteActive(pathname: string, href: string, all: string[]) {
 
 /** Avatar can be a URL or a File (right after an upload). Create and revoke the blob URL safely. */
 function useAvatarUrl(avatar?: string | File | null) {
-    const [url, setUrl] = useState<string | null>(typeof avatar === "string" ? avatar : null);
+    const [url, setUrl] = useState<string | null>(typeof avatar === "string" ? resolveImageUrl(avatar) : null);
 
     useEffect(() => {
         if (!avatar) {
@@ -75,7 +76,7 @@ function useAvatarUrl(avatar?: string | File | null) {
             return;
         }
         if (typeof avatar === "string") {
-            setUrl(avatar);
+            setUrl(resolveImageUrl(avatar));
             return;
         }
         const objectUrl = URL.createObjectURL(avatar);

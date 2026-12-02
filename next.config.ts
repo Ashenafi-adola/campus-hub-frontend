@@ -35,11 +35,13 @@ const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   images: {
+    // Avoid Next's fixed 7-second upstream fetch timeout for remote media.
+    unoptimized: true,
     // The optimiser refuses to fetch from private IPs (localhost) unless told otherwise.
     // Only relax that in development; production images come from a real host.
     dangerouslyAllowLocalIP: !isProd,
     remotePatterns: [
-      { protocol: "https", hostname: "images.unsplash.com" },
+      { protocol: "https", hostname: "res.cloudinary.com" },
       ...apiImagePattern(),
       { protocol: "http", hostname: "localhost", port: "8000", pathname: "/**" },
       { protocol: "http", hostname: "127.0.0.1", port: "8000", pathname: "/**" },

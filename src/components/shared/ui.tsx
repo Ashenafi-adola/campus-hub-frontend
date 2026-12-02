@@ -1,5 +1,6 @@
 import { getPollVotes, votePoll } from "@/libs/api";
 import { getInitials, plural } from "@/libs/format";
+import { resolveImageUrl } from "@/libs/image-url";
 import { PollOption, Profile } from "@/libs/types";
 import Image from "next/image";
 import { useEffect, useState } from "react";
@@ -151,7 +152,7 @@ export function Avatar({
       )} ${dim ? "opacity-50" : ""}`}
     >
       {avatarSrc ? <Image
-        src={avatarSrc}
+        src={resolveImageUrl(avatarSrc)}
         alt={profile?.first_name ?? ""}
         width={40}
         height={40}

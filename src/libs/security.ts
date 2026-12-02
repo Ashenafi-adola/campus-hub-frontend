@@ -14,7 +14,13 @@ function originOf(url: string | undefined): string | null {
 export function buildCsp(nonce: string): string {
     // Where uploaded images and avatars are served from (the Django API / media host).
     const apiOrigin = originOf(process.env.NEXT_PUBLIC_API_URL);
-    const mediaOrigins = [apiOrigin, "https://images.unsplash.com"].filter(Boolean).join(" ");
+    const cloudinaryOrigin = originOf(process.env.NEXT_PUBLIC_CLOUDINARY_URL);
+    const mediaOrigins = [
+        apiOrigin,
+        cloudinaryOrigin,
+        "https://res.cloudinary.com",
+        "https://images.unsplash.com",
+    ].filter(Boolean).join(" ");
 
     const directives: Record<string, string> = {
         "default-src": "'self'",

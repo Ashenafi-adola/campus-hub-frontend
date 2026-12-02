@@ -3,6 +3,7 @@ import { Avatar } from "@/components/shared/ui";
 import { useAuth } from "@/context/auth-context";
 import { clearQueryCache } from "@/libs/query-cache";
 import { ThemeContext } from "@/context/theme-context";
+import { resolveImageUrl } from "@/libs/image-url";
 import { Bookmark, ChevronDown, Clock, HelpCircle, LogOut, Moon, Settings, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -84,7 +85,7 @@ function ProfileDropdown() {
             {hasAvatar ? <Image
               width={32}
               height={32}
-              src={avatar}
+              src={resolveImageUrl(avatar)}
               alt={user.username}
               className="h-10 w-10 shrink-0 rounded-full object-cover"
             /> : <div>{user.profile?.first_name ? user.profile?.first_name.slice(0, 1) : "NN"}</div>}
