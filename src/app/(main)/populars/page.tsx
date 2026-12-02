@@ -13,7 +13,7 @@ import { useCommunities } from "@/hooks/use-communities";
 import { Community, Post, PostType } from "@/libs/types";
 import { ChevronDown, ChevronUp, Flame } from "lucide-react";
 import Link from "next/link";
-import { Suspense, useMemo } from "react";
+import { Suspense, useMemo, useState } from "react";
 
 const RANGES: { id: PostRange; label: string }[] = [
   { id: "day", label: "Today" },
@@ -53,7 +53,7 @@ function renderPopular(list: Post[]) {
 
 function PopularContent() {
   const { communities: communityOptions } = useCommunities();
-
+  const [open, setOpen] = useState(false);
   const { filters, setFilters } = usePostFilters(FILTER_OPTIONS);
   const { posts, loading, loadingMore, error, hasMore, loadMore, retry } = usePosts(filters);
 
@@ -154,20 +154,41 @@ function PopularContent() {
               </div>
 
               <div className="relative">
-                <select
-                  value={filters.community}
-                  onChange={(e) => setFilters({ community: e.target.value })}
-                  aria-label="Filter by community"
-                  className="appearance-none rounded-xl border border-neutral-200 bg-white py-2 pl-3.5 pr-9 text-sm font-medium text-neutral-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200"
+                <button
+                  onClick={() => setOpen(!open)}
+                  aria-expanded={open}
+                  className="flex items-center gap-2 rounded-xl border border-neutral-200 bg-white px-3.5 py-2.5 text-sm font-medium text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
                 >
-                  <option value="">All communities</option>
-                  {communityOptions.map((c) => (
-                    <option key={c.id} value={c.slug}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" />
+                  {filters.community ? (
+                    <span className="truncate">{communityOptions.find((c) => c.slug === filters.community)?.name}</span>
+                  ) : (
+                    "All communities"
+                  )}
+                  <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400 dark:text-neutral-500" />
+                </button>
+                {open && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-10"
+                      onClick={() => setOpen(false)}
+                    />
+                    <div className="absolute sm:right-0 top-full z-20 mt-1 w-44 h-120 overflow-y-scroll scrollbar-none rounded-xl border border-neutral-200 bg-white py-1 shadow-lg dark:border-neutral-700 dark:bg-neutral-900">
+                      {
+                        communityOptions.map((c) => (
+                          <button
+                            key={c.id}
+                            onClick={() => {
+                              setFilters({ community: c.slug });
+                              setOpen(false);
+                            }}
+                            className="flex w-full items-center justify-between px-3.5 py-2 text-left text-sm font-medium text-neutral-700 hover:bg-neutral-50 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                          >
+                            {c.name}
+                          </button>
+                        ))}
+                    </div>
+                  </>)
+                }
               </div>
             </div>
 
@@ -175,8 +196,8 @@ function PopularContent() {
               <button
                 onClick={() => setFilters({ type: "all" })}
                 className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${filters.type === "all"
-                    ? "bg-neutral-900 text-white"
-                    : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                  ? "bg-neutral-900 text-white"
+                  : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
                   }`}
               >
                 All types
@@ -186,8 +207,8 @@ function PopularContent() {
                   key={t}
                   onClick={() => setFilters({ type: t })}
                   className={`rounded-lg px-3 py-1 text-xs font-semibold transition-colors ${filters.type === t
-                      ? "bg-neutral-900 text-white"
-                      : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+                    ? "bg-neutral-900 text-white"
+                    : "text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
                     }`}
                 >
                   {TYPE_META[t].label}
