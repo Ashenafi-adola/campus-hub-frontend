@@ -5,7 +5,7 @@ const isProd = process.env.NODE_ENV === "production";
 /** Host of the Django API / media server, so next/image may optimise its pictures. */
 function apiImagePattern() {
   try {
-    const url = new URL(process.env.NEXT_PUBLIC_API_URL ?? "");
+    const url = new URL(process.env.NEXT_PUBLIC_CLOUDINARY_URL ?? "");
     return [
       {
         protocol: url.protocol.replace(":", "") as "http" | "https",
