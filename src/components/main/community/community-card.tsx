@@ -79,17 +79,17 @@ function CommunityCard({ community }: { community: Community }) {
       <div className="flex flex-1 flex-col px-5 pb-5">
         { }
         <div
-          className={`-mt-7 flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl z-5 border-4 border-white shadow-lg shadow-gray-700 dark:border-neutral-900 ${meta.iconBg}`}
+          className={`-mt-7 flex h-14 w-14 shrink-0 overflow-hidden items-center justify-center rounded-2xl z-5 border-4 border-white shadow-lg shadow-gray-700 dark:border-neutral-900 ${meta.iconBg}`}
           style={{
             backgroundColor: community.color
           }}
         >
           {community.icon ? <Image
-            width={32}
-            height={32}
+            width={40}
+            height={40}
             src={typeof (community.icon) === "object" ? community.icon.name : community.icon}
             alt={community.name}
-            className="h-10 w-10 shrink-0 rounded-full object-cover"
+            className="h-12 w-12 shrink-0 object-cover"
           /> : <span className='text-2xl font-bold text-black' style={{ color: community.color==="#000000"?"#ffffff":"#000000"}}>{community.name.slice(0, 2).toUpperCase()}</span>}
         </div>
 

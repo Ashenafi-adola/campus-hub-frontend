@@ -195,7 +195,7 @@ export default function CreateCommunityPage() {
     }
 
     return (
-        <main className="mx-auto min-w-0 max-w-5xl flex-1 space-y-5">
+        <main className="mx-auto min-w-0 mb-10 max-w-5xl flex-1 space-y-5">
             <div>
                 <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">
                     Create a community
