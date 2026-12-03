@@ -117,14 +117,14 @@ function QuestionCard({ post, onSaveChange }: QuestionCardProps) {
           {currentPost.title}
         </Link>
       </h3>
-      <p
+      <pre
         onClick={() => { if (!content.endsWith("...")) changeContent() }}
         className="mt-1.5 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
         {content}
         {
           content.endsWith("...") && <span onClick={changeContent} className="cursor-pointer text-sm text-indigo-500 hover:text-gray-800 dark:hover:text-neutral-100">read more</span>
         }
-      </p>
+      </pre>
       {post.images && post.images.length > 0 && (
         post.images.length === 1 ? (
           // Single image: keep the natural aspect ratio, never crop. Click to open the viewer.
