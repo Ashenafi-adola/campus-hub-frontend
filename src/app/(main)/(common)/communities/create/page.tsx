@@ -14,8 +14,9 @@ import {
 import { useRouter } from "next/navigation";
 import { createCommunity, getCategories } from "@/libs/api";
 import { Category } from "@/libs/types";
+import CreatingCommunityModal from "@/components/main/community/modal";
 
-const isPrivate_OPTIONS: {
+const VISIBILITY_OPTIONS: {
     id: string;
     label: string;
     description: string;
@@ -44,6 +45,23 @@ const isPrivate_OPTIONS: {
 const MAX_NAME = 30;
 const MAX_DESCRIPTION = 200;
 
+/** Turns a File into a temporary preview URL and cleans it up when the file changes. */
+function useObjectUrl(file: File | null) {
+    const [url, setUrl] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!file) {
+            // eslint-disable-next-line react-hooks/set-state-in-effect
+            setUrl(null);
+            return;
+        }
+        const objectUrl = URL.createObjectURL(file);
+        setUrl(objectUrl);
+        return () => URL.revokeObjectURL(objectUrl);
+    }, [file]);
+
+    return url;
+}
 
 function CategorySelector({
   categories,
@@ -69,7 +87,7 @@ function CategorySelector({
 
   return (
     <div>
-      <span id={labelId} className={`${""} mb-1.5 block`}>
+      <span id={labelId} className="mb-1.5 block text-sm font-semibold text-neutral-800 dark:text-neutral-200">
         Category
       </span>
       <div className="relative">
@@ -84,7 +102,6 @@ function CategorySelector({
         >
           {selected ? (
             <span className="flex items-center gap-2 font-medium text-neutral-800 dark:text-neutral-200">
-              <span className={`h-3 w-3 rounded ${selected}`} />
               {selected.name}
             </span>
           ) : (
@@ -159,6 +176,11 @@ export default function CreateCommunityPage() {
     const [rules, setRules] = useState<string[]>([""]);
     const [banner, setBanner] = useState<File | null>(null);
     const [icon, setIcon] = useState<File | null>(null);
+    const [submitting, setSubmitting] = useState(false);
+    const [submitError, setSubmitError] = useState<string | null>(null);
+
+    const bannerUrl = useObjectUrl(banner);
+    const iconUrl = useObjectUrl(icon);
 
     useEffect(() =>{
         getCategories()
@@ -168,7 +190,6 @@ export default function CreateCommunityPage() {
 
     const updateRule = (index: number, value: string) => {
         setRules((prev) => prev.map((r, i) => (i === index ? value : r)));
-        console.log(rules);
     };
 
     const addRule = () => setRules((prev) => [...prev, ""]);
@@ -176,11 +197,14 @@ export default function CreateCommunityPage() {
     const removeRule = (index: number) =>
         setRules((prev) => prev.filter((_, i) => i !== index));
 
-    const canSubmit = name.trim().length >= 3 && selected !== null;
+    const canSubmit = name.trim().length >= 3 && selected !== null && !submitting;
 
     const submit = async () => {
-        if (selected){
-            createCommunity({
+        if (!selected || submitting) return;
+        setSubmitting(true);
+        setSubmitError(null);
+        try {
+            await createCommunity({
                 name: name,
                 category_id: selected.id,
                 description: description,
@@ -188,14 +212,26 @@ export default function CreateCommunityPage() {
                 banner: banner,
                 icon: icon,
                 rules: rules,
-            })
-            .then(() => router.push("/communities"))
-            .catch(console.error);
+            });
+            // Keep the loading modal up while the next page loads.
+            router.push("/communities");
+        } catch (error) {
+            console.error(error);
+            setSubmitError("Something went wrong while creating your community. Please try again.");
+            setSubmitting(false);
         }
     }
 
     return (
         <main className="mx-auto min-w-0 mb-10 max-w-5xl flex-1 space-y-5">
+            <CreatingCommunityModal
+                open={submitting || submitError !== null}
+                communityName={name.replace(/\s+/g, "")}
+                error={submitError}
+                onClose={() => setSubmitError(null)}
+                onRetry={submit}
+            />
+
             <div>
                 <h1 className="text-2xl font-bold text-neutral-900 dark:text-neutral-100">
                     Create a community
@@ -209,18 +245,36 @@ export default function CreateCommunityPage() {
             {/* Live preview card */}
             <div className="overflow-hidden rounded-2xl border border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
                 <div className="relative h-20 bg-linear-to-br from-indigo-500 to-indigo-700">
-                    <div
-                        className="absolute inset-0 opacity-25"
-                        style={{
-                            backgroundImage:
-                                "radial-gradient(circle, white 1px, transparent 1px)",
-                            backgroundSize: "16px 16px",
-                        }}
-                    />
+                    {bannerUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                            src={bannerUrl}
+                            alt="Banner preview"
+                            className="absolute inset-0 h-full w-full object-cover"
+                        />
+                    ) : (
+                        <div
+                            className="absolute inset-0 opacity-25"
+                            style={{
+                                backgroundImage:
+                                    "radial-gradient(circle, white 1px, transparent 1px)",
+                                backgroundSize: "16px 16px",
+                            }}
+                        />
+                    )}
                 </div>
                 <div className="px-5 pb-5">
-                    <div className="-mt-7 z-10 flex h-16 w-16 items-center justify-center rounded-2xl border-4 border-white bg-indigo-100 shadow-xl dark:border-neutral-900 dark:bg-indigo-950">
-                        <Users className="h-10 w-10 text-indigo-600" />
+                    <div className="-mt-7 relative z-10 flex h-16 w-16 items-center justify-center overflow-hidden rounded-2xl border-4 border-white bg-indigo-100 shadow-xl dark:border-neutral-900 dark:bg-indigo-950">
+                        {iconUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                                src={iconUrl}
+                                alt="Icon preview"
+                                className="h-full w-full object-cover"
+                            />
+                        ) : (
+                            <Users className="h-10 w-10 text-indigo-600" />
+                        )}
                     </div>
                     <h3 className="mt-3 font-semibold text-neutral-900 dark:text-neutral-100">
                         {name.trim() ? `c/${name.replace(/\s+/g, "")}` : "c/YourCommunity"}
@@ -285,27 +339,6 @@ export default function CreateCommunityPage() {
                 {/* Category */}
                 <div>
                     <CategorySelector categories={categories} selected={selected} setSelected={setSelected}/>
-                    {/* <label className="mb-2 block text-sm font-semibold text-neutral-800 dark:text-neutral-200">
-                        Category
-                    </label>
-                    <div className="flex flex-wrap gap-2">
-                        {categories.map((c) => {
-                            const active = category === c;
-                            return (
-                                <button
-                                    key={c.id}
-                                    type="button"
-                                    onClick={() => setCategory(c)}
-                                    className={`rounded-full border px-4 py-2 text-sm font-medium transition-colors ${active
-                                            ? "border-indigo-600 bg-indigo-600 text-white"
-                                            : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-800 dark:text-neutral-200 dark:hover:bg-neutral-700"
-                                        }`}
-                                >
-                                    {c.name}
-                                </button>
-                            );
-                        })}
-                    </div> */}
                 </div>
 
                 {/* Banner + icon upload */}
@@ -352,13 +385,13 @@ export default function CreateCommunityPage() {
                     </div>
                 </div>
 
-                {/* isPrivate */}
+                {/* Visibility */}
                 <div>
                     <label className="mb-2 block text-sm font-semibold text-neutral-800 dark:text-neutral-200">
-                        isPrivate
+                        Visibility
                     </label>
                     <div className="space-y-2">
-                        {isPrivate_OPTIONS.map((v) => {
+                        {VISIBILITY_OPTIONS.map((v) => {
                             const active = visiblity === v.id;
                             const Icon = v.icon;
                             return (
@@ -418,6 +451,7 @@ export default function CreateCommunityPage() {
                                 {rules.length > 1 && (
                                     <button
                                         type="button"
+                                        aria-label={`Remove rule ${i + 1}`}
                                         onClick={() => removeRule(i)}
                                         className="shrink-0 rounded-lg p-2 text-neutral-400 hover:bg-neutral-100 hover:text-neutral-600 dark:text-neutral-500 dark:hover:bg-neutral-800 dark:hover:text-neutral-200"
                                     >
@@ -442,7 +476,9 @@ export default function CreateCommunityPage() {
             <div className="flex items-center justify-end gap-3 pb-6">
                 <button
                     type="button"
-                    className="rounded-xl border border-neutral-200 bg-white px-5 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
+                    onClick={() => router.back()}
+                    disabled={submitting}
+                    className="rounded-xl border border-neutral-200 bg-white px-5 py-2.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 disabled:opacity-50 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-200 dark:hover:bg-neutral-800"
                 >
                     Cancel
                 </button>
