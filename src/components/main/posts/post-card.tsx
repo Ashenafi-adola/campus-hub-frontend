@@ -119,7 +119,7 @@ function QuestionCard({ post, onSaveChange }: QuestionCardProps) {
       </h3>
       <pre
         onClick={() => { if (!content.endsWith("...")) changeContent() }}
-        className="mt-1.5 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
+        className="mt-1.5 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400 overflow-wrap whitespace-pre-wrap break-words">
         {content}
         {
           content.endsWith("...") && <span onClick={changeContent} className="cursor-pointer text-sm text-indigo-500 hover:text-gray-800 dark:hover:text-neutral-100">read more</span>
