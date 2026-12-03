@@ -247,9 +247,9 @@ export default function PostDetailPage() {
                             </h1>
 
                             <div className="mt-4 space-y-4">
-                                <p className="text-[15px] leading-relaxed text-neutral-700 dark:text-neutral-300">
+                                <pre className="text-[15px] leading-relaxed text-neutral-700 dark:text-neutral-300 overflow-auto whitespace-pre-wrap break-words">
                                     {post.content}
-                                </p>
+                                </pre>
                             </div>
                             {post.images && post.images.length > 0 && (
                                     post.images.length === 1 ? (
