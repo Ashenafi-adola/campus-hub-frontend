@@ -1,11 +1,13 @@
 "use client"
 
 import React, { Suspense, useEffect, useState } from "react";
-import { Lock, CheckCircle2 } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { resetPasswordRequest } from "@/libs/api";
 import { PasswordStrengthBar } from "@/components/auth/signup/password-strength";
 import AuthFormWrapper from "@/components/auth/form-wraper";
+import Input from "@/components/auth/ui/Input";
 
 function ResetPasswordContent() {
   const router = useRouter();
@@ -28,7 +30,10 @@ function ResetPasswordContent() {
   }
 
   const mismatch = confirmPassword.length > 0 && password !== confirmPassword;
-  const canSubmit = password.length >= 8 && password === confirmPassword;
+  const canSubmit =
+    !updating &&
+    password.length >= 8 &&
+    password === confirmPassword;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,61 +104,34 @@ function ResetPasswordContent() {
       </div>
 
       {/* Right panel */}
-      <div className="flex flex-1 items-center justify-center bg-white px-6 py-10">
+      <div className="flex flex-1 items-center justify-center bg-white px-6 py-10 dark:bg-neutral-950">
         <div className="w-full max-w-sm">
           <AuthFormWrapper title={"Set a new password"} description={"Almost there — choose a new password for your account."}>
             {!done ? (
               <>
-                <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-                  <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-neutral-800">
-                      New password
-                    </label>
-                    <div className="relative">
-                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                      <input
-                        type="password"
-                        required
-                        minLength={8}
-                        value={password}
-                        onChange={(e) => setPassword(e.target.value)}
-                        placeholder="••••••••••••"
-                        className="w-full rounded-xl border border-neutral-200 py-2.5 pl-10 pr-3.5 text-sm text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
-                      />
-                    </div>
-                    <PasswordStrengthBar password={password} />
-                  </div>
+                <form className="mt-6 space-y-4" onSubmit={handleSubmit} noValidate>
+                  <Input
+                    label="New password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                  />
+                  <PasswordStrengthBar password={password} />
 
-                  <div>
-                    <label className="mb-1.5 block text-sm font-semibold text-neutral-800">
-                      Confirm new password
-                    </label>
-                    <div className="relative">
-                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400" />
-                      <input
-                        type="password"
-                        required
-                        value={confirmPassword}
-                        onChange={(e) => setConfirmPassword(e.target.value)}
-                        placeholder="••••••••••••"
-                        className={`w-full rounded-xl border py-2.5 pl-10 pr-3.5 text-sm text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:ring-2 ${
-                          mismatch
-                            ? "border-red-300 focus:ring-red-500/20 focus:border-red-400"
-                            : "border-neutral-200 focus:ring-indigo-500/30 focus:border-indigo-500"
-                        }`}
-                      />
-                    </div>
-                    {mismatch && (
-                      <p className="mt-1.5 text-xs font-medium text-red-500">
-                        Passwords don&apos;t match
-                      </p>
-                    )}
-                  </div>
+                  <Input
+                    label="Confirm new password"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    placeholder="••••••••••••"
+                    error={mismatch ? "Passwords don't match" : undefined}
+                  />
 
                   <button
                     type="submit"
                     disabled={!canSubmit}
-                    className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400"
+                    className="w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-neutral-200 disabled:text-neutral-400 dark:disabled:bg-neutral-800 dark:disabled:text-neutral-500"
                   >
                     {updating ? "Updating..." : "Reset password"}
                   </button>
@@ -161,21 +139,24 @@ function ResetPasswordContent() {
               </>
             ) : (
               <div className="text-center">
-                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50">
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-50 dark:bg-emerald-950/40">
                   <CheckCircle2 className="h-6 w-6 text-emerald-600" />
                 </div>
 
-                <h2 className="mt-5 text-2xl font-extrabold text-neutral-900">
+                <h2 className="mt-5 text-2xl font-extrabold text-neutral-900 dark:text-neutral-100">
                   Password updated
                 </h2>
-                <p className="mt-2 text-sm leading-relaxed text-neutral-500">
+                <p className="mt-2 text-sm leading-relaxed text-neutral-500 dark:text-neutral-400">
                   Your password has been reset. You can now log in with your
                   new password.
                 </p>
 
-                <button className="mt-7 w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white hover:bg-indigo-700">
+                <Link
+                  href="/signin"
+                  className="mt-7 block w-full rounded-xl bg-indigo-600 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
                   Back to login
-                </button>
+                </Link>
               </div>
             )}
           </AuthFormWrapper>
@@ -189,7 +170,7 @@ export default function ResetPasswordPage() {
   return (
     <Suspense
       fallback={
-        <div className="flex min-h-screen items-center justify-center bg-white text-sm font-medium text-neutral-600">
+        <div className="flex min-h-screen items-center justify-center bg-white text-sm font-medium text-neutral-600 dark:bg-neutral-950 dark:text-neutral-400">
           Loading...
         </div>
       }
