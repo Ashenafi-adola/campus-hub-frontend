@@ -27,7 +27,8 @@ const UPSTREAM_TIMEOUT_MS = 60_000;
 /** Needs a signed-in user. */
 const PROTECTED: RegExp[] = [
     /^(posts|polls|communities|categories|comments|bookmarks)(\/|$)/,
-    /^auth\/(profile\/[^/]+|change-password)\/?$/,
+    /^auth\/(profile\/[^/]+|account(?:\/[^/]+)?|change-password)\/?$/,
+    /^auth\/account\/[^/]+\/change_password\/?$/,
 ];
 
 /** Public endpoints: never receive the user's token. */

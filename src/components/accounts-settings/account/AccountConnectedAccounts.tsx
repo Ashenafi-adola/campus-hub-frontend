@@ -4,13 +4,15 @@ import { useState } from "react";
 import { Apple } from "lucide-react";
 
 import { SectionHeading, SettingRow } from "../settings-shared";
+import { useAuth } from "@/context/auth-context";
 
 export function AccountConnectedAccounts({
   notify,
 }: {
   notify: (msg: string) => void;
 }) {
-  const [google, setGoogle] = useState<string | null>("alex.j@gmail.com");
+  const { user } = useAuth();
+  const [google, setGoogle] = useState<string | null>(user.email);
   const [appleConnected, setAppleConnected] = useState<string | null>(null);
 
   return (
@@ -20,7 +22,7 @@ export function AccountConnectedAccounts({
         <SettingRow title="Google" description={google ? `Connected as ${google}` : "Not connected"}>
           <button
             onClick={() => {
-              setGoogle(google ? null : "alex.j@gmail.com");
+              setGoogle(google ? null : user.email);
               notify(google ? "Google disconnected" : "Google connected");
             }}
             className="shrink-0 rounded-lg border border-neutral-200 px-3.5 py-1.5 text-sm font-semibold text-neutral-700 hover:bg-neutral-50 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"

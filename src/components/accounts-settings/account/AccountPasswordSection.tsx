@@ -5,6 +5,7 @@ import { useState } from "react";
 import { SectionHeading, inputCls, labelCls } from "../settings-shared";
 import { PasswordStrengthBar } from "@/components/auth/signup/password-strength";
 import { ChangePassword } from "@/libs/api";
+import { useAuth } from "@/context/auth-context";
 
 export function AccountPasswordSection({ notify }: { notify: (msg: string) => void }) {
   const [current, setCurrent] = useState("");
@@ -12,9 +13,10 @@ export function AccountPasswordSection({ notify }: { notify: (msg: string) => vo
   const [confirm, setConfirm] = useState("");
   const mismatch = confirm.length > 0 && next !== confirm;
   const canUpdatePw = current.length > 0 && next.length >= 8 && next === confirm && next !== current;
+  const { user } = useAuth();
 
   const save = async () => {
-    await ChangePassword({old_password: current, new_password: next})
+    await ChangePassword({old_password: current, new_password: next}, user.email)
   }
 
   return (

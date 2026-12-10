@@ -16,6 +16,7 @@ import {
 import { invalidateQuery } from "./query-cache";
 import { ApiError, buildQueryString, extractApiError, parseJson, toFieldErrors, type QueryValue } from "./api-core";
 import { redirect } from "next/navigation";
+import { AuthUser } from "./auth/types";
 
 export { ApiError } from "./api-core";
 
@@ -423,8 +424,19 @@ export async function saveProfile(payload: Profile, username: string): Promise<P
     })
 }
 
-export async function ChangePassword(payload:{old_password: string, new_password: string}) {
-    return request("/auth/change-password/",  {
+export async function saveIdentity(username: string, email: string): Promise<AuthUser> {
+    const formData = new FormData();
+    formData.append("username", username);
+
+    return request(`/auth/account/${email}/`, {
+        method: "PATCH",
+        body: formData,
+        errorMessage: "Couldn't update identity"
+    })
+}
+
+export async function ChangePassword(payload:{old_password: string, new_password: string}, email: string) {
+    return request(`/auth/account/${email}/change_password/`,  {
         method: "POST",
         body: payload,
         errorMessage: "Couldn't change password"

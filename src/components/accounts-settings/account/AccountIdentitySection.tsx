@@ -9,6 +9,7 @@ import {
   labelCls,
 } from "../settings-shared";
 import { AuthUser } from "@/libs/auth/types";
+import { saveIdentity } from "@/libs/api";
 
 export function AccountIdentitySection({
   form,
@@ -19,6 +20,10 @@ export function AccountIdentitySection({
 }) {
   const { draft, update } = form;
   const usernameValid = /^[a-zA-Z0-9_]{3,20}$/.test(draft.username);
+
+  const save = async () => {
+    await saveIdentity(draft.username, draft.email);
+  }
 
   return (
     <div className="space-y-5">
@@ -76,6 +81,7 @@ export function AccountIdentitySection({
         valid={usernameValid}
         onSave={() => {
           form.save();
+          save();
           notify("Username updated");
         }}
         onDiscard={form.discard}
